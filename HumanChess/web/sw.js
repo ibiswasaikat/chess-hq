@@ -1,6 +1,6 @@
 // Keeps the whole game on the device after the first visit, so it opens with no connection.
 // Change VERSION whenever any file changes, or people keep the old one.
-const VERSION = 'human-chess-1';
+const VERSION = 'human-chess-2';
 const FILES = [
   "./",
   "book-alekhine.json",
