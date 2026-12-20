@@ -1,11 +1,11 @@
-"""Builds HumanChess/web/openings.json: opening names by position, so a game that transposes still gets its name.
+"""Builds AI0/web/openings.json: opening names by position, so a game that transposes still gets its name.
 
 Source: the Lichess opening list, https://github.com/lichess-org/chess-openings (CC0, public domain): the five
 files a.tsv to e.tsv, each line an ECO code, a name and the moves that reach it. Needs python-chess (pip install chess).
 
-    python build.py a.tsv b.tsv c.tsv d.tsv e.tsv ../../HumanChess/web/openings.json
+    python build.py a.tsv b.tsv c.tsv d.tsv e.tsv ../../AI0/web/openings.json
 
-Each position is keyed like the opening books, by key() in HumanChess/web/style.js: a 53-bit hash of the board, the
+Each position is keyed like the opening books, by key() in AI0/web/style.js: a 53-bit hash of the board, the
 side to move and castling rights. The value is the ECO code, a space, then the name.
 """
 import csv, json, sys

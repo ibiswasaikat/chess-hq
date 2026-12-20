@@ -1,10 +1,11 @@
-"""Chess Ai0 with player training, on this Mac.
+"""Chess AI0 with player training, on this Mac.
 
-Serves the app from HumanChess/web, with the trained styles and opening books from backend/data/trained/ in place of
-the built-in ones, plus what the app's Player training panel uses:
-  GET  /api/status    the game base, the last training and the job running now
+Serves the app from AI0/web, with the trained styles, opening books and player network from backend/data/trained/
+in place of the built-in ones, plus what the app's Player training panel uses:
+  GET  /api/status    the game base, the last training, the player network and the job running now
   POST /api/refresh   fetch new games into the game base (gamebase.py)
   POST /api/train     retrain the players from it (train.py)
+  POST /api/network   make the player network again, then retrain the players (train.py network; about two hours)
   POST /api/stop      stop the job running now
 One job runs at a time. It listens on 127.0.0.1 only, and answers only pages it served itself.
 
@@ -17,8 +18,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import gamebase, train  # noqa: E402
 
-WEB = os.path.join(os.path.dirname(HERE), "HumanChess", "web")
-TRAINED_FILE = re.compile(r"^/(styles\.json|book-[a-z]+\.json)$")
+WEB = os.path.join(os.path.dirname(HERE), "AI0", "web")
+TRAINED_FILE = re.compile(r"^/(styles\.json|book-[a-z]+\.json|players\.onnx)$")
 
 
 class Job:
@@ -61,14 +62,14 @@ def refresh_job(job):
     return gamebase.refresh(log=job.log, progress=job.progress, cancelled=job.cancel.is_set)
 
 
-def train_job(job):
+def train_job(job, network=False):
     job.runner = train.Runner(job.log, job.cancel.is_set)
-    rep = train.train(log=job.log, progress=job.progress, cancelled=job.cancel.is_set, runner=job.runner)
+    rep = train.train(log=job.log, progress=job.progress, cancelled=job.cancel.is_set, runner=job.runner, network=network)
     return {"players": len(rep)}
 
 
 def status():
-    return {"gamebase": gamebase.stats(), "training": train.report(), "job": JOB.view() if JOB else None,
+    return {"gamebase": gamebase.stats(), "training": train.report(), "network": train.net_state(), "job": JOB.view() if JOB else None,
             "serving": "trained" if os.path.exists(os.path.join(train.TRAINED, "styles.json")) else "built-in"}
 
 
@@ -115,9 +116,11 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             if path == "/api/stop":
                 if JOB and JOB.state == "running": JOB.stop()
                 return self.reply(200, {"ok": True})
-            if path not in ("/api/refresh", "/api/train"): return self.reply(404, {"error": "not found"})
+            if path not in ("/api/refresh", "/api/train", "/api/network"): return self.reply(404, {"error": "not found"})
             if JOB and JOB.state == "running": return self.reply(409, {"error": f"Busy: {JOB.kind} is running"})
-            JOB = Job("refresh", refresh_job) if path == "/api/refresh" else Job("train", train_job)
+            if path == "/api/network" and not train.net_state()["gpu"]: return self.reply(400, {"error": "The player network needs a Mac with Apple silicon"})
+            JOB = (Job("refresh", refresh_job) if path == "/api/refresh" else Job("train", train_job) if path == "/api/train"
+                   else Job("network", lambda job: train_job(job, network=True)))
         return self.reply(202, JOB.view())
 
 
@@ -136,7 +139,7 @@ def watch_parent(pid):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Chess Ai0 with player training, on this Mac")
+    ap = argparse.ArgumentParser(description="Chess AI0 with player training, on this Mac")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--open", action="store_true", help="open the app in your browser")
     ap.add_argument("--parent", type=int, help="stop when this process (the Mac app) ends")
@@ -145,7 +148,7 @@ def main():
     if a.parent: threading.Thread(target=watch_parent, args=(a.parent,), daemon=True).start()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     url = f"http://127.0.0.1:{a.port}/"
-    print(f"Chess Ai0 with player training: {url}  (Ctrl-C to stop)", flush=True)
+    print(f"Chess AI0 with player training: {url}  (Ctrl-C to stop)", flush=True)
     if a.open: subprocess.run(["open", url])
     try: srv.serve_forever()
     except KeyboardInterrupt: pass

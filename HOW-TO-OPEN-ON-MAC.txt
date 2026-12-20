@@ -13,7 +13,7 @@ Open Terminal and run:
 
 This builds the app, installs it as:
 
-    ~/Applications/Chess Ai0.app
+    ~/Applications/Chess AI0.app
 
 and opens it. It takes about a minute.
 
@@ -25,9 +25,9 @@ installer, then run "bash build-mac.sh" again.
 --------------------------------
 From Terminal:
 
-    open ~/Applications/"Chess Ai0.app"
+    open ~/Applications/"Chess AI0.app"
 
-Or without Terminal: Finder > Go > Home > Applications > Chess Ai0.
+Or without Terminal: Finder > Go > Home > Applications > Chess AI0.
 Tip: once it is open, right-click its Dock icon > Options > Keep in Dock.
 
 
@@ -68,10 +68,10 @@ It replaces the installed app with the new version.
 
 5. REMOVE IT
 ------------
-    rm -rf ~/Applications/"Chess Ai0.app"
+    rm -rf ~/Applications/"Chess AI0.app"
 
 The app used to be called Human Chess. If ~/Applications still has
-"Human Chess.app", you can delete it: Chess Ai0 replaces it and keeps
+"Human Chess.app", you can delete it: Chess AI0 replaces it and keeps
 your saved game.
 
 

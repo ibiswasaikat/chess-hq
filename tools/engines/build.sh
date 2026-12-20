@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds Patricia and Rodent IV for the browser and copies them into HumanChess/web/patricia and HumanChess/web/rodent.
+# Builds Patricia and Rodent IV for the browser and copies them into AI0/web/patricia and AI0/web/rodent.
 # Each becomes a single-threaded WebAssembly worker that speaks UCI over postMessage, like the other engines there.
 #
 # Needs git, python3 (3.8 or newer) and Emscripten, set up in this shell first:
@@ -13,7 +13,7 @@ RODENT_URL=https://github.com/nescitus/rodent-iv.git
 RODENT_AT=5760f4752a84172ffc20fa28f542bdf86f77dcec     # Rodent IV 0.33
 
 HERE=$(cd "$(dirname "$0")" && pwd)
-WEB=$(cd "$HERE/../../HumanChess/web" && pwd)
+WEB=$(cd "$HERE/../../AI0/web" && pwd)
 WORK=${1:-$(mktemp -d)}
 mkdir -p "$WORK"
 WORK=$(cd "$WORK" && pwd)
@@ -57,4 +57,4 @@ cp "$WORK/build/patricia/out/patricia.js" "$WORK/build/patricia/out/patricia.was
 git -C "$WORK/src/patricia" show "$PATRICIA_AT:LICENSE" > "$WEB/patricia/LICENSE"
 cp "$WORK/build/rodent/out/rodent.js" "$WORK/build/rodent/out/rodent.wasm" "$WORK/build/rodent/LICENSE" "$WEB/rodent/"
 ls -l "$WEB/patricia" "$WEB/rodent"
-echo "Done. If the files changed, bump VERSION in HumanChess/web/sw.js."
+echo "Done. If the files changed, bump VERSION in AI0/web/sw.js."

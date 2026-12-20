@@ -1,9 +1,9 @@
-# Publishes HumanChess/web to GitHub Pages whenever it changes on main.
+# Publishes AI0/web to GitHub Pages whenever it changes on main.
 name: Publish the web app
 on:
   push:
     branches: [main]
-    paths: ['HumanChess/web/**', '.github/workflows/pages.yml']
+    paths: ['AI0/web/**', '.github/workflows/pages.yml']
   workflow_dispatch:
 
 permissions:
@@ -26,6 +26,6 @@ jobs:
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: HumanChess/web
+          path: AI0/web
       - id: deploy
         uses: actions/deploy-pages@v4

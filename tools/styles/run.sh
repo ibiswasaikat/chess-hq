@@ -1,5 +1,5 @@
 #!/bin/bash
-# Rebuilds the famous players' styles (styles.json) and opening books (book-<key>.json) in HumanChess/web
+# Rebuilds the famous players' styles (styles.json) and opening books (book-<key>.json) in AI0/web
 # from their games in pgn/. See README.md. Set PY to a Python with the packages and JOBS to how many to run at once.
 # The JavaScript steps run under Node if NODE is set, else under jsc, the JavaScript engine built into macOS.
 # (The player training backend in backend/ runs these same steps on its own game base.)
@@ -25,4 +25,4 @@ printf '%s\n' $keys | xargs -P "$JOBS" -I{} "$PY" fit.py adjust {}
 printf '%s\n' $keys | xargs -P "$JOBS" -I{} "$PY" fit.py held {}
 js config.mjs "$PWD/data/"
 "$PY" fit.py combine data/build.json
-echo "Done. Now change VERSION in HumanChess/web/sw.js, and add any new book files to its FILES list."
+echo "Done. Now change VERSION in AI0/web/sw.js, and add any new book files to its FILES list."

@@ -1,0 +1,4 @@
+# The player network (tools/styles/net.py), added to backend/.venv the first time it is used: PyTorch to train it, and
+# ONNX to hand it to the app. Versions tested with Python 3.14 on an Apple GPU.
+torch==2.16.0
+onnx==1.24.0

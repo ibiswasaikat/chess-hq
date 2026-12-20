@@ -1,0 +1,27 @@
+# The years each player is best known for. When learning their style, opening book, first moves and draw habits, their
+# games from these years count fully and games further away count half as much for every 3 years (ERA_HALF in
+# extract.py). Players not listed here count all their games the same, or, if they still play, their recent games more.
+# Edit freely: the next training uses the new years.
+# key	from	to	why
+steinitz	1866	1894	beat Anderssen in 1866; first world champion, 1886 to 1894
+lasker	1894	1914	world champion from 1894; won St Petersburg 1914
+capablanca	1914	1927	St Petersburg 1914; world champion 1921 to 1927
+alekhine	1924	1935	New York 1924, San Remo 1930 and Bled 1931; world champion 1927 to 1935
+euwe	1926	1937	world champion 1935 to 1937
+botvinnik	1940	1958	USSR Absolute Championship 1941; world champion from 1948
+smyslov	1948	1960	won the Candidates in 1953 and 1956; world champion 1957
+tal	1957	1962	USSR champion 1957 and 1958, Interzonal 1958, Candidates 1959, world champion 1960
+petrosian	1959	1969	won the Candidates in 1962; world champion 1963 to 1969
+spassky	1964	1972	won the Candidates in 1965 and 1968; world champion 1969 to 1972
+fischer	1962	1972	Stockholm Interzonal 1962 to the world title in 1972
+karpov	1974	1990	Candidates 1974; world champion 1975 to 1985; title matches with Kasparov to 1990
+kasparov	1984	2000	world title matches 1984 to 2000; world champion 1985 to 2000
+korchnoi	1974	1981	Candidates final 1974; world title matches 1978 and 1981
+keres	1937	1965	AVRO 1938; Candidates runner-up 1953, 1956, 1959 and 1962
+bronstein	1948	1955	Interzonal 1948; world title match 1951
+rubinstein	1907	1914	Carlsbad 1907; his great year 1912
+polgar	1993	2005	reached the world top 10 in 2005
+kramnik	1996	2008	beat Kasparov in 2000; world champion 2000 to 2007
+vishy	1995	2013	world champion 2000 to 2002 and 2007 to 2013
+topalov	2005	2008	FIDE world champion 2005; world number one 2006
+shirov	1993	1998	the Fire on Board years; beat Kramnik in 1998

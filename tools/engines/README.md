@@ -5,7 +5,7 @@ These files build two C++ chess engines into WebAssembly workers for the app:
 - [Patricia 5.1](https://github.com/Adam-Kulju/Patricia) by Adam Kulju (MIT)
 - [Rodent IV 0.33](https://github.com/nescitus/rodent-iv) by Pawel Koziol and Bernhard C. Maerz (GPL-3.0)
 
-The output goes to `HumanChess/web/patricia` and `HumanChess/web/rodent`. Those built files are committed, so you only need this to update them.
+The output goes to `AI0/web/patricia` and `AI0/web/rodent`. Those built files are committed, so you only need this to update them.
 
 ## Build
 
@@ -24,7 +24,7 @@ The script does four things:
 3. Compiles with `em++`.
 4. Copies the `.js`, `.wasm` and licence files into the app.
 
-Building from the same commits with the same Emscripten version gives the same `.wasm` files. If the files change, bump `VERSION` in `HumanChess/web/sw.js`.
+Building from the same commits with the same Emscripten version gives the same `.wasm` files. If the files change, bump `VERSION` in `AI0/web/sw.js`.
 
 ## What changes for the browser
 
@@ -59,4 +59,4 @@ Its opening books (about 30 MB) are left out, and the app turns `UseBook` off.
 - **Search:** each build's `bench` gives the same node count as a native build of the same source. For Patricia that is 3,718,138 nodes; for Rodent, 1,647.
 - **In the app:** both were tested in headless Chrome (playing, taking back mid-search, offering draws, analysing, and Match) and in WebKit, the engine Safari and the Mac app use (searching at a skill level, with a personality and at full strength, then analysing). In both browsers Patricia searches about 3 million positions a second and Rodent 2 to 2.5 million, on an Apple-silicon Mac.
 
-**Stopping a search:** because the search runs on the worker's own thread, a `stop` command cannot reach the engine until the search ends. The app stops a search by ending the worker and starting a new one. See `slow` in `HumanChess/web/sf.js`.
+**Stopping a search:** because the search runs on the worker's own thread, a `stop` command cannot reach the engine until the search ends. The app stops a search by ending the worker and starting a new one. See `slow` in `AI0/web/sf.js`.

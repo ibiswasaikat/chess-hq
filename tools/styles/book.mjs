@@ -5,7 +5,7 @@
 // so the book follows the openings they play now. Written as { v: 2, slow: {...}, fast: {...} }; the app uses the book
 // that matches the game's clock, or the other one if a player has only one.
 import { args, read, write, log, dataDir } from './jsrt.mjs';
-import { key } from '../../HumanChess/web/style.js';
+import { key } from '../../AI0/web/style.js';
 const [id, given] = args, dir = dataDir(given), MAX = { slow: 8000, fast: 5000 }, MIN = 50;
 const raw = JSON.parse(read(`${dir}${id}.book.json`)), out = { v: 2 }, said = [];
 for (const [kind, k] of [['slow', 0], ['fast', 1]]) {

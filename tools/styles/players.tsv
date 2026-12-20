@@ -23,3 +23,29 @@ arjun	Erigaisi.pgn	^Erigaisi\b	Arjun
 pragg	Praggnanandhaa.pgn	^Praggnanandhaa\b	Pragg
 gukesh	Gukesh.pgn	^Gukesh\b	Gukesh
 sindarov	Sindarov.pgn	^Sindarov\b	Sindarov
+so	So.pgn	^So,?\s*W	Wesley So
+giri	Giri.pgn	^Giri\b	Giri
+mvl	VachierLagrave.pgn	^Vachier	MVL
+mamedyarov	Mamedyarov.pgn	^Mamedyarov\b	Mamedyarov
+grischuk	Grischuk.pgn	^Grischuk\b	Grischuk
+nodirbek	Abdusattorov.pgn	^Abdusattorov\b	Nodirbek
+keymer	Keymer.pgn	^Keymer\b	Keymer
+weiyi	Wei.pgn	^Wei,?\s*Yi\b	Wei Yi
+nihal	Nihal.pgn	Sarin,?\s*Nihal|Nihal,?\s*Sarin	Nihal
+topalov	Topalov.pgn	^Topalov\b	Topalov
+ivanchuk	Ivanchuk.pgn	^Ivanchuk\b	Ivanchuk
+shirov	Shirov.pgn	^Shirov\b	Shirov
+karjakin	Karjakin.pgn	^Karjakin\b	Karjakin
+steinitz	Steinitz.pgn	^Steinitz\b	Steinitz
+lasker	Lasker.pgn	^Lasker,?\s*Em	Lasker
+euwe	Euwe.pgn	^Euwe\b	Euwe
+botvinnik	Botvinnik.pgn	^Botvinnik\b	Botvinnik
+smyslov	Smyslov.pgn	^Smyslov\b	Smyslov
+spassky	Spassky.pgn	^Spassky\b	Spassky
+korchnoi	Korchnoi.pgn	^(Korchnoi|Kortschnoj|Korchnoy)\b	Korchnoi
+keres	Keres.pgn	^Keres\b	Keres
+bronstein	Bronstein.pgn	^Bronstein,?\s*D	Bronstein
+rubinstein	Rubinstein.pgn	^Rubinstein,?\s*A	Rubinstein
+duda	Duda.pgn	^Duda\b	Duda
+rapport	Rapport.pgn	^Rapport\b	Rapport
+humpy	Koneru.pgn	^Koneru,?\s*H	Humpy

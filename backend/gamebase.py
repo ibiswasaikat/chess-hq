@@ -3,7 +3,8 @@
 Refreshing it fetches only what is new:
   - PGN Mentor: each player's file (pgnmentor.com/players/<file>.zip), downloaded again only when it has changed.
   - The Lichess broadcast database (CC0): one file per month of top events, downloaded once per month, for the players
-    who still play, found by FIDE ID. Months already read are not downloaded again.
+    who still play, found by FIDE ID. Months already read are downloaded again only for players added since (or whose
+    FIDE ID or name pattern changed), so a new player gets their games from every month too.
 The same game from both sources is kept once. Only standard chess is kept (no Chess960 or set-up positions).
 
 Usage:  python3 backend/gamebase.py refresh      fetch what is new
@@ -181,12 +182,38 @@ def refresh(log=print, progress=lambda done, total, what: None, cancelled=lambda
         return _refresh(log, progress, cancelled)
 
 
+def lichess_ids(P):
+    """{key: a short tag of how that player is found in the Lichess files (FIDE ID and name pattern)}. Each month's row
+    in `fetched` keeps the tags it was read for, in its etag column, so the month is read again for anyone missing."""
+    out = {}
+    for k, p in P.items():
+        if p["fide"] or p["lichess_name"]:
+            how = f"{p['fide'] or ''}|{p['lichess_name'].pattern if p['lichess_name'] else ''}"
+            out[k] = f"{k}:{hashlib.sha1(how.encode()).hexdigest()[:8]}"
+    return out
+
+
+def lichess_todo(db, P, last):
+    """[(month, players to read it for, tags it was read for already, games found in it so far)]."""
+    ids = lichess_ids(P)
+    rows = {s.removeprefix("lichess:"): (tags, n or 0) for s, tags, n in db.execute("SELECT source, etag, games FROM fetched WHERE source LIKE 'lichess:%'")}
+    # Months read before the tags were kept count as read for everyone who already has games from Lichess.
+    old = {ids[k] for (k,) in db.execute("SELECT DISTINCT player FROM games WHERE source = 'lichess'") if k in ids}
+    todo = []
+    for m in months(LICHESS_FROM, last):
+        if m not in rows: todo.append((m, set(ids), set(), 0)); continue
+        tags, n = rows[m]
+        done = set(tags.split()) if tags else old
+        need = {k for k, t in ids.items() if t not in done}
+        if need: todo.append((m, need, done, n))
+    return todo, ids
+
+
 def _refresh(log, progress, cancelled):
     P, db, added, failed = players(), connect(), {}, []
     today = date.today()
     last = (today.year, today.month - 1) if today.month > 1 else (today.year - 1, 12)   # the last complete month
-    have = {r[0] for r in db.execute("SELECT source FROM fetched WHERE source LIKE 'lichess:%'")}
-    todo_months = [m for m in months(LICHESS_FROM, last) if f"lichess:{m}" not in have]
+    todo_months, ids = lichess_todo(db, P, last)
     zips = [(k, p) for k, p in P.items() if p["zip"]]
     total, done = len(zips) + len(todo_months), 0
 
@@ -228,10 +255,11 @@ def _refresh(log, progress, cancelled):
             db.commit(); added[key] = added.get(key, 0) + n
             log(f"{p['label']}: {n} new games from PGN Mentor")
 
-        by_fide = {p["fide"]: k for k, p in P.items() if p["fide"]}
-        by_name = [(k, p["lichess_name"]) for k, p in P.items() if p["lichess_name"]]
-        for m in todo_months:
-            step(f"Lichess broadcasts, {m}")
+        for m, need, done_before, found_before in todo_months:
+            again = bool(done_before)
+            step(f"Lichess broadcasts, {m}" + (f", for {len(need)} new player{'s' * (len(need) > 1)}" if again else ""))
+            by_fide = {P[k]["fide"]: k for k in need if P[k]["fide"]}
+            by_name = [(k, P[k]["lichess_name"]) for k in need if P[k]["lichess_name"]]
             if zstd is None: raise RuntimeError("Reading the Lichess files needs Python 3.14 or later")
             path = os.path.join(tmp, f"lichess-{m}.pgn.zst")
             try:
@@ -259,7 +287,8 @@ def _refresh(log, progress, cancelled):
                 db.rollback(); log(f"Lichess {m}: the file was incomplete, skipped this time ({e})"); failed.append(f"Lichess {m}"); continue
             finally:
                 if os.path.exists(path): os.remove(path)
-            db.execute("INSERT OR REPLACE INTO fetched VALUES (?,?,?,?,?)", (f"lichess:{m}", None, None, now(), sum(got.values())))
+            tags = " ".join(sorted(done_before | {ids[k] for k in need}))
+            db.execute("INSERT OR REPLACE INTO fetched VALUES (?,?,?,?,?)", (f"lichess:{m}", tags, None, now(), found_before + sum(got.values())))
             db.commit()
             for k, n in got.items(): added[k] = added.get(k, 0) + n
             log(f"Lichess {m}: " + (", ".join(f"{P[k]['label']} {n}" for k, n in got.items() if n) or "no new games"))
