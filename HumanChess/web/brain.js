@@ -28,32 +28,54 @@ export const ask = (fens, legal, elo) => new Promise((ok, no) => { const id = ++
 
 // ---------- styles ----------
 // styles.json: _.base is what all the players share, as weights on the traits in style.js; each player's d is
-// how they differ from that. Played as base + amp x d: their own style, exaggerated so it shows in one game.
-// After player training, a player can also have dp: their difference in each part of the game (opening, middlegame,
-// endgame; style.js phase()), against _.bp, what all the players share in that part. Training keeps dp only when
-// it predicts their real moves better than one style for the whole game.
+// how they differ from that. Played as base + amp x d: amp 1 is their style as learned from their games, more
+// exaggerates it so it shows in one game (the fidelity setting below).
+// After player training, a player can also have:
+//   dp: their difference in each part of the game (opening, middlegame, endgame; style.js phase()), against _.bp,
+//       what all the players share in that part;
+//   at: small changes for the clock, { slow, fast }, and as: for the situation, { behind, ahead }, by Maia-3's
+//       expected score against _.sit; these are never exaggerated;
+//   habits: { slow, fast } how often and how soon they draw, and how lost they are when they resign.
+// Training keeps each of dp, at and as only when it predicts their real moves better without it.
 export const STY = await fetch('./styles.json').then(r => r.json()).catch(() => ({}));
-const BASE = STY._?.base || [], BP = STY._?.bp, AMP = STY._?.amp || 3, W = {};
-// The shared weights (b), the player's own difference (d) and the weights they play with (w), for this part of the game.
-function weights(id, ph) {
-  const by = !!(BP && STY[id].dp), k = id + (by ? ph : '');
-  if (!W[k]) { const b = by ? BP[ph] : BASE, d = by ? STY[id].dp[ph] : STY[id].d; W[k] = { b, d, w: b.map((v, j) => v + AMP * d[j]) }; }
+const BASE = STY._?.base || [], BP = STY._?.bp, BOLD = STY._?.amp || 3, SIT = STY._?.sit || [.3, .7], W = {};
+// How true to life the famous players are: life plays their style as learned, at the strength of choice their real
+// games show; clear turns the style up; bold turns it up all the way and plays their favourite moves more surely.
+export const FIDS = [['life', 'True to life'], ['clear', 'Clearer'], ['bold', 'Exaggerated']];
+export const FID_HINT = {
+  life: 'Their style as their games show it, with all its variety. The closest to how they really play.',
+  clear: 'Their style turned up a little, so it is easier to spot in one game.',
+  bold: 'Their style turned up all the way, so it shows in every game. Less like the real player, more like a caricature.',
+};
+const ampOf = fid => fid === 'bold' ? BOLD : fid === 'clear' ? (1 + BOLD) / 2 : 1;
+// Behind, ahead or neither, from Maia-3's [loss, draw, win] for the side to move.
+const sitOf = wdl => { if (!wdl) return ''; const e = wdl[2] + wdl[1] / 2; return e < SIT[0] ? 'behind' : e > SIT[1] ? 'ahead' : ''; };
+// The shared weights (b), the player's own difference (d) and the weights they play with (w), for this part of the
+// game, on this clock (fast: any game with a clock) and in this situation. ctx: { fid, fast, wdl }.
+function weights(id, ph, ctx = {}) {
+  const s = STY[id], by = !!(BP && s.dp), amp = ampOf(ctx.fid), ck = s.at?.[ctx.fast ? 'fast' : 'slow'], sk = sitOf(ctx.wdl), sv = s.as?.[sk];
+  const k = [id, by ? ph : '', amp, ck ? +!!ctx.fast : '', sv ? sk : ''].join('|');
+  if (!W[k]) {
+    const b = by ? BP[ph] : BASE, d = by ? s.dp[ph] : s.d;
+    W[k] = { b, d, amp, w: b.map((v, j) => v + amp * d[j] + (ck?.[j] || 0) + (sv?.[j] || 0)) };
+  }
   return W[k];
 }
 // How much risk they take, from their games: + more sacrifices and pawn storms than the others, - more trades and quiet moves.
 export const sharpness = id => STY[id]?.sharp || 0;
 
 // Maia's probabilities with a player's style on top (p), and with only what all the players share (pb), so the
-// difference is theirs alone. x: the traits of every move, from style.js; d: the player's own difference used here.
-export function styled(id, fen, last, legal, probs) {
-  const x = describe(fen, last, legal, probs.map(p => Math.log(Math.max(p, 1e-9)))), { b: base, d, w } = weights(id, phase(fen));
+// difference is theirs alone. x: the traits of every move, from style.js; d: the player's own difference used here,
+// amp: how much it was turned up. ctx: { fid, fast, wdl } as for weights().
+export function styled(id, fen, last, legal, probs, ctx = {}) {
+  const x = describe(fen, last, legal, probs.map(p => Math.log(Math.max(p, 1e-9)))), { b: base, d, w, amp } = weights(id, phase(fen), ctx);
   const zs = [], zb = [];
   for (let i = 0; i < legal.length; i++) {
     let s = 0, b = 0;
     for (let j = 0; j < K; j++) { const v = x[i * K + j]; s += w[j] * v; b += base[j] * v; }
     zs.push(s); zb.push(b);
   }
-  return { p: soft(zs), pb: soft(zb), x, d };
+  return { p: soft(zs), pb: soft(zb), x, d, amp };
 }
 // What a move does that this player likes more than the others do, in words, strongest first.
 const SAY = {
@@ -68,8 +90,8 @@ const SAY = {
 // Common traits that say little about a player count for less, so the telling ones come first.
 const BLAND = new Set(['forward', 'centre', 'pawnFar', 'capture', 'recapture', 'active', 'rookPawn', 'short', 'long', 'rim']);
 export function traitsOf(id, st, i, max = 2) {
-  const d = st.d || STY[id].d, x = st.x, out = [];
-  for (const [t, s] of Object.entries(SAY)) { const v = x[i * K + T[t]]; if (v > 0 && d[T[t]] > 0) out.push([AMP * d[T[t]] * v * (BLAND.has(t) ? .4 : 1), s]); }
+  const d = st.d || STY[id].d, x = st.x, amp = st.amp || 1, out = [];
+  for (const [t, s] of Object.entries(SAY)) { const v = x[i * K + T[t]]; if (v > 0 && d[T[t]] > 0) out.push([amp * d[T[t]] * v * (BLAND.has(t) ? .4 : 1), s]); }
   return out.sort((a, b) => b[0] - a[0]).filter(o => o[0] > .06).slice(0, max).map(o => o[1]);
 }
 export const sharpMove = (x, i) => x[i * K + T.offerPiece] > 0 || x[i * K + T.offerPawn] > 0 || x[i * K + T.exchangeSac] > 0 || x[i * K + T.storm] > 0;
@@ -78,10 +100,17 @@ export const sharpMove = (x, i) => x[i * K + T.offerPiece] > 0 || x[i * K + T.of
 const books = {};
 export const getBook = async id => books[id] ||= await fetch(`./book-${id}.json`).then(r => r.json()).catch(() => ({}));
 // The moves this player chose in this exact position: { l: [[index in legal, games]], n: games in all }, or null.
-export function bookAt(id, fen, legal) {
-  const e = books[id]?.[key(fen)];
+// After player training a book has two halves, { v: 2, slow, fast }: classical games, and games with a fast clock.
+// The half for this game's clock comes first, then the other; games count less the older they are, for players still
+// active (so counts can be fractions). Older books are one table for all games.
+const MOVE = /^([a-h][1-8][a-h][1-8][qrbn]?)(\d+(?:\.\d+)?)$/;
+export function bookAt(id, fen, legal, fast = false) {
+  const b = books[id], k = key(fen);
+  const e = !b ? null : b.v === 2 ? (b[fast ? 'fast' : 'slow']?.[k] || b[fast ? 'slow' : 'fast']?.[k]) : b[k];
   if (!e) return null;
-  const l = e.split(' ').map(s => [legal.indexOf(s.slice(0, 4)), +s.slice(4)]).filter(([i]) => i >= 0), n = l.reduce((a, [, c]) => a + c, 0);
+  const l = [];
+  for (const s of e.split(' ')) { const m = MOVE.exec(s), i = m ? legal.indexOf(m[1]) : -1; if (i >= 0) l.push([i, +m[2]]); }
+  const n = l.reduce((a, [, c]) => a + c, 0);
   return n ? { l, n } : null;
 }
 
@@ -94,6 +123,12 @@ export function warmth(e, ply) {
   const [a, t, c] = WARM[i - 1], [b, u, d] = WARM[i], k = clamp((e - a) / (b - a), 0, 1);
   return [t + (u - t) * k, c + (d - c) * k];
 }
+// For a famous player, by fidelity: true to life draws from their style's own odds (their real games choose the
+// likeliest move only about half the time), keeping only the wildest moves out; Exaggerated sharpens as the table does.
+export function warmthFor(fid, e, ply) {
+  const [T, cut] = warmth(e, ply);
+  return fid === 'bold' ? [T, cut] : fid === 'clear' ? [(T + 1) / 2, cut] : [1, Math.min(cut, .02)];
+}
 // A move's index, drawn from p sharpened (T < 1) or flattened (T > 1), skipping moves under cut x the likeliest.
 export function choose(p, T = 1, cut = 0) {
   const floor = cut * Math.max(...p), w = p.map(x => x < floor ? 0 : Math.pow(x, 1 / T)), s = w.reduce((a, b) => a + b, 0);
@@ -102,11 +137,39 @@ export function choose(p, T = 1, cut = 0) {
   return p.indexOf(Math.max(...p));
 }
 // The moves this player chose in this exact position, if someone of this rating would know it this deep (weaker
-// players know less theory). Played more surely the more games there are.
-export function fromBook(id, elo, ply, fen, legal) {
-  if (ply >= clamp(4 + (elo - 600) / 80, 4, 30)) return null;
-  const b = bookAt(id, fen, legal);
+// players know less theory; at their own rating, up to move 20). Played more surely the more games there are.
+export function fromBook(id, elo, ply, fen, legal, fast = false) {
+  if (ply >= clamp(4 + (elo - 600) / 60, 4, 40)) return null;
+  const b = bookAt(id, fen, legal, fast);
   return b && Math.random() < b.n / (b.n + 1.5) ? b : null;
+}
+
+// ---------- their habits ----------
+// How they draw and resign, from their games (styles.json habits), for this kind of game, else the other kind.
+export function habitsOf(id, fast = false) {
+  const h = STY[id]?.habits;
+  return h?.[fast ? 'fast' : 'slow'] || h?.[fast ? 'slow' : 'fast'] || null;
+}
+const avg = (f, fast) => { const v = Object.keys(STY).filter(k => k !== '_').map(k => f(habitsOf(k, fast))).filter(x => x != null); return v.length ? v.reduce((a, x) => a + x, 0) / v.length : null; };
+const RS = { false: avg(h => h?.resign_score?.[0], false), true: avg(h => h?.resign_score?.[0], true) };
+const DR = { false: avg(h => h?.draw_rate, false), true: avg(h => h?.draw_rate, true) };
+// How far down, in centipawns, before they count a position as hopeless: players who resigned in less lost positions
+// than the others (by Maia-3's expected score when they resigned) give up sooner. Without habits, 7 pawns.
+export function resignAt(id, fast = false) {
+  const rs = habitsOf(id, fast)?.resign_score?.[0], a = RS[!!fast];
+  return rs == null || a == null ? -700 : Math.round(clamp(-700 + (rs - a) * 3000, -1100, -450));
+}
+// How much readier than the others they are to draw: their share of drawn games against everyone's, from -1 to 1.
+export function drawish(id, fast = false) {
+  const r = habitsOf(id, fast)?.draw_rate, a = DR[!!fast];
+  return r == null || a == null ? 0 : clamp((r - a) / Math.max(a, .05), -1, 1);
+}
+// The move (in half-moves) from which they agree draws in level positions, and how many level half-moves in a row it
+// takes: the earliest fifth of their own draws, and fewer moves for players who draw often. Without habits, 100 and 16.
+export function drawPlan(id, fast = false) {
+  const h = habitsOf(id, fast);
+  if (!h) return { from: 100, calm: 16 };
+  return { from: clamp(h.draw_plies?.[0] ?? 100, 40, 160), calm: Math.round(clamp(24 - 24 * h.draw_rate, 10, 20)) };
 }
 
 // ---------- Stockfish's check ----------
@@ -161,10 +224,12 @@ export function weighed({ id, ms, legal, p, i, st, book, chk, elo, opp }) {
   if (!s.rank.includes(s.mine)) s.rank[Math.min(4, s.rank.length)] = s.mine;
   return s;
 }
+// How often a book move was chosen, in words: "5 of 9 games", or with recent games counting more, a share.
+export const inGames = (k, n) => Number.isInteger(k) && Number.isInteger(n) ? `${k} of ${n} games` : `${pct(k / n)} of the games, recent ones counting more,`;
 // Why a famous player chose its move: their games, their style compared with a typical grandmaster's, and Stockfish's check.
 export function explain(s, who = 'It') {
   const m = s.mine;
-  if (s.book) return `${who} played ${m.san}, an opening move ${s.who} chose in ${s.book[0]} of ${s.book[1]} games that reached this position.`;
+  if (s.book) return `${who} played ${m.san}, an opening move ${s.who} chose in ${inGames(s.book[0], s.book[1])} that reached this position.`;
   let t = `${who} played ${m.san}.`;
   if (s.mult >= 1.25) t += ` ${s.short}'s style made it ${s.mult < 10 ? s.mult.toFixed(1) : Math.round(s.mult)}× as likely as for a typical grandmaster` + (s.says.length ? `: it ${both(s.says)}.` : '.');
   else t += ` In ${s.short}'s style it had a ${pct(m.p)} chance.`;

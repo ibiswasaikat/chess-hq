@@ -285,7 +285,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--a1);margin:0}
  <article class="door">
   <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 4.5l10 10M19.5 4.5l-10 10M12.5 16.5l4 4M11.5 16.5l-4 4M15.5 13.5l4 4M8.5 13.5l-4 4"/></svg></span>
   <h3>Match</h3>
-  <p>Players vs players: pick any two sides and watch them play, with the opening named and every move explained.</p>
+  <p>Players vs players: pick any two famous players and a clock, and watch them play, with the opening named and every move explained.</p>
   <p class="now" id="matchNow"></p>
   <div class="row"><button class="b go open" id="hMatch">Watch a match</button></div>
  </article>
@@ -299,20 +299,21 @@ input[type=range]{width:100%;height:44px;accent-color:var(--a1);margin:0}
 </section>
 <section class="train" id="train" aria-labelledby="trainH">
  <div class="th"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7"/></svg></span><h3 id="trainH">Player training</h3></div>
- <p>Keeps the famous players' real games up to date, and retrains their bots from them so they play more like the real players. Each bot is checked on games it never trained on: how often its first choice is the move the player really made.</p>
+ <p>Keeps the famous players' real games up to date, and retrains their bots from them so they play more like the real players. Each bot is checked on games it never trained on: how often its first choice is the move the player really made, and how much chance it gives that move.</p>
  <div id="tOn" hidden>
   <div class="tstat">
    <div><b id="tGames">–</b><span>games in the game base</span></div>
    <div><b id="tFresh">–</b><span>last refreshed</span></div>
    <div><b id="tTrained">–</b><span>last trained</span></div>
-   <div><b id="tLike">–</b><span>guessed their real move, trained vs Maia alone</span></div>
+   <div><b id="tLike">–</b><span title="In positions held out of training: the chance the bot gives the move the player really made (the geometric mean over those positions), Maia-3 alone and after training.">typical chance given to their real move: Maia alone → trained</span></div>
   </div>
   <div class="row"><button class="b go" id="tRefresh">Refresh games</button><button class="b" id="tTrain">Train players</button><button class="b" id="tStop" hidden>Stop</button><button class="b go" id="tReload" hidden>New styles ready: reload to play them</button></div>
   <div class="tprog" id="tProg" hidden><i><b id="tBar"></b></i><p id="tStage" aria-live="polite"></p><p class="log" id="tLog"></p></div>
   <details><summary>Each player</summary><div class="tw"><table>
-   <thead><tr><th scope="col">Player</th><th scope="col">Games</th><th scope="col">New since training</th><th scope="col">Guessed their move: Maia alone → trained</th><th scope="col">Style by phase</th></tr></thead>
+   <thead><tr><th scope="col">Player</th><th scope="col">Games</th><th scope="col">New since training</th><th scope="col" title="How often the first choice is the move they really made">First choice was theirs</th><th scope="col" title="The typical chance given to the move they really made">Chance given to their move</th><th scope="col" title="What else their style takes into account, kept only where it predicted their real moves better: the phase of the game, a fast clock or a classical game, being behind or ahead, and their recent games counting more">Adjusts for</th></tr></thead>
    <tbody id="tRows"></tbody></table></div></details>
  </div>
+ <p class="off" id="tWhy" hidden></p>
  <p class="off" id="tOff" hidden>This runs on your Mac, from the app's source code: in Terminal, in the chess-hq folder, run <code>python3 backend/server.py</code> and open <code>http://127.0.0.1:8765</code>. See <a href="https://github.com/ibiswasaikat/chess-hq/tree/main/backend">backend</a> for more.</p>
 </section>
 <section class="cast" aria-labelledby="castH">
@@ -339,9 +340,9 @@ input[type=range]{width:100%;height:44px;accent-color:var(--a1);margin:0}
 </main>
 <main id="match" role="tabpanel" aria-labelledby="tab-match" hidden>
 <section class="table" aria-label="Match board">
- <div class="strip" id="mTop"><span class="av" aria-hidden="true"></span><div class="who"><b></b><span></span><span class="st"></span></div></div>
+ <div class="strip" id="mTop"><span class="av" aria-hidden="true"></span><div class="who"><b></b><span></span><span class="st"></span></div><output class="clock" hidden></output></div>
  <div class="bw"><div class="bar" id="mBar" aria-hidden="true"><i id="mFill"></i></div><div class="board" id="mBoard" aria-label="Match board"></div></div>
- <div class="strip" id="mBot"><span class="av" aria-hidden="true"></span><div class="who"><b></b><span></span><span class="st"></span></div></div>
+ <div class="strip" id="mBot"><span class="av" aria-hidden="true"></span><div class="who"><b></b><span></span><span class="st"></span></div><output class="clock" hidden></output></div>
  <div class="acts"><button class="b go" id="mGo">Start</button><button class="b" id="mNew">New match</button><button class="b" id="mStudy">Analyse</button><button class="b" id="mFlip">Flip board</button></div>
 </section>
 <section class="side" aria-label="Players, reasons and moves">
@@ -349,7 +350,8 @@ input[type=range]{width:100%;height:44px;accent-color:var(--a1);margin:0}
   <h2>Players vs players</h2>
   <div class="vs"><label class="ol" for="mW">White</label><select id="mW"></select><label class="ol" for="mB">Black</label><select id="mB"></select>
    <button class="b" id="mSwap" aria-label="Swap colours" title="Swap colours"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v13m0 0l-3-3m3 3l3-3M17 20V7m0 0l-3 3m3-3l3 3"/></svg></button></div>
-  <div class="aopt"><span class="ol" id="mSpeedL">Speed</span><div class="opts mini" id="mSpeed" role="radiogroup" aria-labelledby="mSpeedL"></div></div>
+  <div class="aopt"><span class="ol" id="mTimeL">Clock</span><div class="opts mini" id="mTime" role="radiogroup" aria-labelledby="mTimeL"></div></div>
+  <div class="aopt"><span class="ol" id="mFidL">Style</span><div class="opts mini" id="mFid" role="radiogroup" aria-labelledby="mFidL"></div></div>
   <p class="status" id="mStatus" aria-live="polite"></p>
  </div>
  <div class="box"><h2>Opening</h2><p class="op" id="mOpen"></p><div class="line" id="mLine"></div><p class="note" id="mBook"></p></div>
@@ -415,6 +417,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--a1);margin:0}
    <div class="card" id="about"></div>
    <fieldset><legend id="eloL">Rating</legend><output class="big" id="eloOut" for="elo">1500</output>
     <input type="range" id="elo" min="600" max="2600" step="50" value="1500" aria-labelledby="eloL"><p class="hint" id="eloHint"></p></fieldset>
+   <fieldset id="fidF"><legend>How true to life</legend><div class="opts" id="of"></div><p class="hint" id="fidHint"></p></fieldset>
    <fieldset id="persF" hidden><legend><label for="pers">Personality</label></legend><select id="pers"></select><p class="hint" id="persHint"></p></fieldset>
    <fieldset><legend>You play</legend><div class="opts" id="oc"></div></fieldset>
    <fieldset><legend>Clock, minutes + seconds per move</legend><div class="opts" id="ot"></div></fieldset>
@@ -432,7 +435,7 @@ input[type=range]{width:100%;height:44px;accent-color:var(--a1);margin:0}
 
 <script type="module">
 import { Chess } from './chess.js';
-import { maia, bootMaia, ask, STY, styled, sharpness, getBook, fromBook, check, strictness, warmth, choose, weighed, explain, rowsHtml, linesHtml, score, pct, sans } from './brain.js';
+import { maia, bootMaia, ask, STY, styled, sharpness, getBook, fromBook, check, strictness, warmth, warmthFor, FIDS, FID_HINT, resignAt, drawish, choose, weighed, explain, rowsHtml, linesHtml, score, pct, sans } from './brain.js';
 import { PLAYERS, GROUPS, icon } from './players.js';
 import { Engine, UCI, PERSONAS, playsAt } from './sf.js';
 import { makeBoard } from './board.js';
@@ -491,6 +494,8 @@ const chips = (name, list) => list.map(([v, t]) => `<label><input type="radio" n
 $('oc').innerHTML = chips('col', [['w', 'White'], ['b', 'Black'], ['r', 'Random']]);
 $('ot').innerHTML = chips('time', TIMES.map(t => [t[0], t[0]]));
 $('op').innerHTML = chips('pace', [['human', 'Takes its time'], ['fast', 'Right away']]);
+$('of').innerHTML = chips('fid', FIDS);
+const setFid = v => { $('fid-' + v).checked = true; $('fidHint').textContent = FID_HINT[v]; };
 const pk = id => `<label class="pk ${tone(id)}"><input type="radio" name="who" id="who-${id}" value="${id}">${av(id)}<span><b>${STY[id].label}</b><small>${PLAYERS[id].elo}</small></span></label>`;
 // Famous players, grouped by how they play, strongest first.
 $('human').insertAdjacentHTML('beforeend', GROUPS.map(gr => {
@@ -512,7 +517,7 @@ $('pers').addEventListener('change', () => setPers($('pers').value));
 function card(id) {
   const li = t => `<li>${t}</li>`, x = ENGINES[id] || PLAYERS[id], s = !ENGINES[id] && STY[id];
   return `<p class="pf">${x.from}</p><p class="pt">${x.title}</p><ul>${x.more.map(li).join('')}</ul>` + (s ? map(id) : '')
-    + (s ? `<p class="pl">Their style here, learned from ${s.games.toLocaleString('en')} of their games and played a little larger than life, so it shows in one game</p><ul>${s.facts.map(li).join('')}</ul>` + meter(id) : '');
+    + (s ? `<p class="pl">Their style here, learned from ${s.games.toLocaleString('en')} of their games</p><ul>${s.facts.map(li).join('')}</ul>` + meter(id) : '');
 }
 // Their playing style on the map of the five: attacking or patient, simplifying or complicating, or the Chameleon in the middle.
 function map(id) {
@@ -530,7 +535,7 @@ function meter(id) {
   return `<div class="meter" role="img" aria-label="In their games, ${PLAYERS[id].name.split(' ').at(-1)} ${word}"><span>Keeps control</span><i><b style="left:${(v * 100).toFixed(1)}%"></b></i><span>Takes risks</span></div>`;
 }
 const pick = n => document.querySelector(`input[name=${n}]:checked`)?.value;
-const DEF = { who: 'maia', elo: 1500, col: 'w', time: '5+3', pace: 'human', pers: '', mem: { gm: 'magnus', eng: 'maia', maia: 1500, stockfish: 1600, patricia: 1600, rodent: 1600, pers: '' } };
+const DEF = { who: 'maia', elo: 1500, col: 'w', time: '5+3', pace: 'human', pers: '', fid: 'life', mem: { gm: 'magnus', eng: 'maia', maia: 1500, stockfish: 1600, patricia: 1600, rodent: 1600, pers: '' } };
 let dm = { ...DEF.mem }, chosenElo = 1500; // dm: the last player, engine and engine strengths picked in the dialog
 function showSide(s) { $('side-' + s).checked = true; $('human').hidden = s !== 'human'; $('engine').hidden = s !== 'engine'; }
 // Picking someone fits the slider to them: a famous player starts at their own rating, an engine where you left it.
@@ -540,7 +545,7 @@ function select(id) {
   const e = ENGINES[id], el = $('elo');
   if (e) { dm.eng = id; if (e.max) Object.assign(el, { min: e.min, max: e.max, step: e.step }); }
   else { dm.gm = id; Object.assign(el, { min: 600, max: Math.ceil(PLAYERS[id].elo / 50) * 50, step: 50 }); }
-  el.hidden = e && !e.max; $('persF').hidden = id !== 'rodent';
+  el.hidden = e && !e.max; $('persF').hidden = id !== 'rodent'; $('fidF').hidden = !!e;
   $('eloL').textContent = UCI[id] ? 'Strength' : 'Rating';
   setElo(e ? (e.max ? dm[id] : 9999) : PLAYERS[id].elo);
   $('about').innerHTML = `<div class="ah ${tone(id)}">${av(id)}<div><p class="pn">${nameOf(id)}</p><span class="tag">${e ? 'Engine' : icon(group(id).id) + group(id).one}</span></div></div>` + card(id);
@@ -562,6 +567,7 @@ function setElo(v) {
 $('form').addEventListener('change', ({ target: t }) => {
   if (t.name === 'side') { showSide(t.value); if (!!ENGINES[pick('who')] !== (t.value === 'engine')) select(t.value === 'engine' ? dm.eng : dm.gm); }
   else if (t.name === 'who') select(t.value);
+  else if (t.name === 'fid') setFid(t.value);
 });
 $('elo').addEventListener('input', () => setElo(+$('elo').value));
 
@@ -708,8 +714,10 @@ async function turn() {
   try { out = await ask(fens.slice(-8), legal, elo); } catch (e) { if (my === token) fail(e.message); return; }
   if (id) await getBook(id);
   if (my !== token) return;
-  // A famous player: their book move if they know the position, else Maia-3 tilted by their style.
-  const book = id && fromBook(id, set.elo, fens.length - 1, fens.at(-1), legal), st = id && !book ? styled(id, fens.at(-1), last ? last.lan : '', legal, out.probs) : null;
+  // A famous player: their book move if they know the position, else Maia-3 tilted by their style. Any clock makes it
+  // a fast game: their book, style and habits from fast games, where they have enough of them.
+  const ctx = { fid: set.fid || 'life', fast: timed, wdl: out.wdl };
+  const book = id && fromBook(id, set.elo, fens.length - 1, fens.at(-1), legal, timed), st = id && !book ? styled(id, fens.at(-1), last ? last.lan : '', legal, out.probs, ctx) : null;
   let p = st ? st.p : out.probs;
   if (book) { p = legal.map(() => 0); for (const [j, n] of book.l) p[j] = n / book.n; }
   // How long to think comes first, from its likeliest move, so Stockfish can check the choices meanwhile.
@@ -721,10 +729,10 @@ async function turn() {
     if (my !== token || over) return;
     if (chk) p = chk.p;
   }
-  const win = out.wdl[2] + out.wdl[1] / 2, [T, cut] = warmth(elo, fens.length - 1), i = book ? choose(p, 1) : choose(p, T + .15 * rush, cut), m = ms[i];
+  const win = out.wdl[2] + out.wdl[1] / 2, [T, cut] = id ? warmthFor(ctx.fid, elo, fens.length - 1) : warmth(elo, fens.length - 1), i = book ? choose(p, 1) : choose(p, T + .15 * rush, cut), m = ms[i];
   if (rush > .3) mood('In a hurry'); else if (win < .2 || chk?.best <= -300) mood('In trouble'); else if (win > .85 || chk?.best >= 300) mood('Liking this');
-  // Gives up after several hopeless turns; stronger players sooner.
-  lost = win < .08 || chk?.best <= -600 ? lost + 1 : 0;
+  // Gives up after several hopeless turns; stronger players sooner, and a famous player as soon as their games show.
+  lost = win < .08 || chk?.best <= (id ? resignAt(id, timed) + 100 : -600) ? lost + 1 : 0;
   const quits = lost > 2 && fens.length > 24 && !(timed && clk[me] < 15000) && R() < clamp((set.elo - 500) / 3500, .05, .5);
   await sleep(Math.max(0, wait - (performance.now() - t0)));
   if (my !== token || over) return;
@@ -792,7 +800,8 @@ $('back').onclick = () => {
   if (timed) for (const c of 'wb') clk[c] = Math.max(clk[c], 15000);
   last = g.history({ verbose: true }).at(-1) || null; say('Taken back. Your move.'); all(); save(); turn();
 };
-// It takes a draw when it is worse, or when the game is level and long.
+// It takes a draw when it is worse, or when the game is level and long. A famous player who draws more than the
+// others takes one a little more readily, one who draws less, less readily.
 $('draw').onclick = async () => {
   if (fens.length - drawAsked < 8) return say('You just asked. Play on a bit first.');
   if (!ready()) return;
@@ -806,7 +815,8 @@ $('draw').onclick = async () => {
     } else {
       const ms = g.moves({ verbose: true }), o = await ask(fens.slice(-8), ms.map(m => m.lan), set.elo);
       const w = o.wdl[2] + o.wdl[1] / 2, win = flipSide ? 1 - w : w;
-      yes = win < .42 || (o.wdl[1] > .3 && win < .6);
+      const dz = gm() ? .06 * drawish(gm(), timed) : 0;
+      yes = win < .42 + dz || (o.wdl[1] > .3 && win < .6 + dz);
     }
   } catch { return; }
   if (over || (my !== token && g.turn() === me)) return;
@@ -831,14 +841,14 @@ $('new').onclick = () => { if (view === 'match') $('mNew').click(); else openNew
 function openNew(who = set.who) {
   dm = { ...DEF.mem, ...set.mem };
   showSide(ENGINES[who] ? 'engine' : 'human'); select(who); if (who === set.who) setElo(set.elo);
-  setPers(dm.pers);
+  setPers(dm.pers); setFid(FID_HINT[set.fid] ? set.fid : 'life');
   for (const [n, v] of [['col', set.col], ['time', set.time], ['pace', set.pace]]) document.querySelector(`input[name=${n}][value="${v}"]`).checked = true;
   $('dlg').returnValue = ''; $('dlg').showModal(); $('dlg').scrollTop = 0;
 }
 $('dlg').addEventListener('close', () => {
   if ($('dlg').returnValue !== 'go') return;
   go('play');
-  start({ who: pick('who'), elo: chosenElo, col: pick('col'), time: pick('time'), pace: pick('pace'), pers: dm.pers, mem: { ...dm } });
+  start({ who: pick('who'), elo: chosenElo, col: pick('col'), time: pick('time'), pace: pick('pace'), pers: dm.pers, fid: pick('fid'), mem: { ...dm } });
 });
 
 // ---------- the home page, Play, Match and Analysis ----------

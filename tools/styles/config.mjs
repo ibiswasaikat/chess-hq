@@ -3,7 +3,9 @@
 import { args, read, write, log, dataDir } from './jsrt.mjs';
 import { PLAYERS } from '../../HumanChess/web/players.js';
 import { TRAITS } from '../../HumanChess/web/style.js';
-const dir = dataDir(args[0]), here = new URL('.', import.meta.url).pathname, order = [], labels = {}, names = {};
+// This folder, from the module's own file:// address (jsc has no URL class).
+const here = decodeURIComponent(import.meta.url.replace(/^file:\/\//, '').replace(/[^/]*$/, ''));
+const dir = dataDir(args[0]), order = [], labels = {}, names = {};
 for (const line of read(here + 'players.tsv').split('\n')) {
   if (!line.trim() || line.startsWith('#')) continue;
   const [key, , , label] = line.split('\t');

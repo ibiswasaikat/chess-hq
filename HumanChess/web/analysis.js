@@ -5,7 +5,7 @@ import { Chess } from './chess.js';
 import { makeBoard } from './board.js';
 import { Engine, UCI, PERSONAS } from './sf.js';
 import { PLAYERS, GROUPS } from './players.js';
-import { maia, ask, STY, styled, traitsOf, sharpness, getBook, bookAt, check, score, pct, pawns, sans, winChance } from './brain.js';
+import { maia, ask, STY, styled, traitsOf, sharpness, getBook, bookAt, inGames, check, score, pct, pawns, sans, winChance } from './brain.js';
 
 const $ = id => document.getElementById(id), START = new Chess().fen(), KEY = 'chess-ai0-analysis';
 const AN = Object.fromEntries(Object.keys(UCI).map(k => [k, new Engine(k)])); // its own, apart from the ones in Play and Match
@@ -148,15 +148,17 @@ async function human(my) {
       + (ev ? `<small>${ev.has(legal[i]) ? pawns(ev.get(legal[i]) * sgn) : ''}</small>` : '') + '</button>').join('');
   };
   if (!id) { status(`How often players rated ${elo} choose each move`); out(show(r.probs) + wdlRow); return; }
-  const st = styled(id, fen, cur.uci || '', legal, r.probs), short = STY[id].label;
+  // True to life, in classical chess, in this situation (Maia-3's expected score for the side to move).
+  const st = styled(id, fen, cur.uci || '', legal, r.probs, { fid: 'life', fast: false, wdl: r.wdl }), short = STY[id].label;
   // As in Play: in a position from their games they mostly play what they played there (more often the more games),
   // up to the depth of theory someone of their rating knows.
-  const book = plyOf(cur) < Math.min(30, 4 + (elo - 600) / 80) && bookAt(id, fen, legal), q = book ? book.n / (book.n + 1.5) : 0;
+  const book = plyOf(cur) < Math.min(40, 4 + (elo - 600) / 60) && bookAt(id, fen, legal), q = book ? book.n / (book.n + 1.5) : 0;
   const mix = p => !book ? p : p.map((v, i) => (1 - q) * v + q * (book.l.find(([j]) => j === i)?.[1] || 0) / book.n);
-  const bookRow = book ? `<p class="book">In their games from here: ${book.l.sort((a, b) => b[1] - a[1]).map(([i, n]) => `<button type="button" data-u="${legal[i]}">${ms[i].san}</button> ${n}×`).join(' · ')}</p>` : '';
+  const times = n => Number.isInteger(n) && Number.isInteger(book.n) ? n + '×' : pct(n / book.n);
+  const bookRow = book ? `<p class="book">In their games from here${Number.isInteger(book.n) ? '' : ', recent ones counting more'}: ${book.l.sort((a, b) => b[1] - a[1]).map(([i, n]) => `<button type="button" data-u="${legal[i]}">${ms[i].san}</button> ${times(n)}`).join(' · ')}</p>` : '';
   const why = p => {
     const i = p.indexOf(Math.max(...p)), m = st.p[i] / st.pb[i], says = traitsOf(id, st, i).map(s => s.replace(/\byour\b/g, "the opponent's")), b = book && book.l.find(([j]) => j === i);
-    if (b && b[1] / book.n >= .5) return `<p class="why">Top choice <b>${ms[i].san}</b>: ${short} played it in ${b[1]} of ${book.n} games from this position.</p>`;
+    if (b && b[1] / book.n >= .5) return `<p class="why">Top choice <b>${ms[i].san}</b>: ${short} played it in ${inGames(b[1], book.n)} from this position.</p>`;
     return `<p class="why">Top choice <b>${ms[i].san}</b>.` + (m >= 1.25 ? ` ${short}'s style makes it ${m < 10 ? m.toFixed(1) : Math.round(m)}× as likely as for a typical grandmaster${says.length ? `: it ${both(says)}` : ''}.` : '') + '</p>';
   };
   status(`What ${short} would play here` + (opt.check ? ' · Stockfish is checking…' : ''));

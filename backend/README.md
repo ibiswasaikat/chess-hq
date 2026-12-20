@@ -4,7 +4,9 @@ This folder adds a backend that runs on your Mac. It keeps a **game base**, ever
 
 ## Start it
 
-In Terminal, from the `chess-hq` folder:
+**In the Mac app:** nothing to do. The app built by `bash build-mac.sh` starts the backend itself when it opens. It runs it from this `chess-hq` folder, so build the app again if you move the folder. If a backend is already running (from Terminal, say), the app uses that one. Quitting the app stops a backend it started, along with any refresh or training running in it.
+
+**In your browser:** in Terminal, from the `chess-hq` folder:
 
 ```sh
 python3 backend/server.py --open
@@ -14,7 +16,9 @@ That opens http://127.0.0.1:8765, which is the whole app plus the live panel. Pr
 
 The server needs Python 3.14 or later. That's the version from python.org, already on this Mac.
 
-**Where the panel works:** the GitHub Pages site and the Mac app can't reach a backend, so their panel only explains how to start it.
+**Where the panel works:** in the Mac app you build yourself, and in your browser at that address. The GitHub Pages site, and a Mac app downloaded from a release, can't reach a backend, so their panel only explains how to start it.
+
+The app and the browser use the same server, game base and trained styles, so a training started in one shows its progress in the other. The app's backend writes its log to `data/app-server.log`.
 
 ## The panel
 
@@ -28,9 +32,12 @@ The server needs Python 3.14 or later. That's the version from python.org, alrea
 - **Train players** rebuilds every player's style and opening book from the game base. The first run takes about 20 minutes; later runs redo the slow part only for players with new games.
 - **Each player** shows, for every player:
   - how many games they have, and how many are new since the last training;
-  - **how like them the bot is.**
+  - **how like them the bot is;**
+  - **what else their style adjusts for:** the phase of the game, the clock, being behind or ahead, and recent games, wherever training kept them.
 
-  **How likeness is measured:** a tenth of each player's positions are held out of training. The panel shows how often the trained bot's first choice in those positions is the move the player really made, next to Maia-3 alone at 2600.
+  **How likeness is measured:** a tenth of each player's positions are held out of training. For those positions the panel shows two things, each next to Maia-3 alone at 2600:
+  - **First choice was theirs:** how often the trained bot's first choice is the move the player really made, playing True to life (the app's default).
+  - **Chance given to their move:** the typical chance the bot gives the move they really made. This is what training improves most. The style shifts weight between moves Maia already likes, so the first choice rarely changes. In the first training, the first choice matched as often as Maia alone (55% on average), and the chance rose for 23 of the 24 players, by about 1 to 3% (Tal's from 25.9% to 26.5%).
 - **While either runs,** the Mac doesn't go to sleep by itself. Closing the lid still sleeps it, and that pauses the job.
 - **New styles ready: reload to play them** appears after training. The page reads the styles once, so the bots switch to the new styles when you reload.
 
@@ -40,10 +47,14 @@ The steps are the ones in [`tools/styles`](../tools/styles), run on the game bas
 
 1. **Maia-3's view** of up to 50,000 of each player's positions, at 2600.
 2. **Move descriptions:** every legal move in those positions, described by the app's own `style.js` with 46 traits (sacrifices, trades, pawn storms and so on). This runs in `jsc`, the JavaScript engine built into macOS, so nothing else needs installing, and learning and playing use the same code.
-3. **Opening book:** the positions they reached at least twice in the first 30 plies, and the moves they chose there.
+3. **Opening book:** the positions they reached at least twice in the first 40 plies, and the moves they chose there, for classical and fast games apart. For players still active, older games count less (half as much every 6 years).
 4. **Style:** the trait weights that best predict the moves they really played. The trainer fits them for the whole game, then separately for the opening (to move 15), the middlegame and the endgame (26 points of pieces or fewer).
    - **When the split is kept:** only for players where it predicts their held-out moves better than one style for the whole game.
-   - **What gets exaggerated:** in play, the app exaggerates each player's difference from the others (three times) so it shows within one game. The panel's likeness figure is for the learned style itself, before that.
+   - **Recent games:** for players still active, a second fit gives their recent games more weight; it is kept only if it predicts their held-out moves (weighted the same way) better.
+5. **Clock and situation:** small changes on top of the style, one for classical and one for fast games, then one for when they are behind and one for when ahead, by Maia-3's view of the position. Each pair is kept only if it predicts their held-out moves better.
+6. **Habits:** for classical and fast games apart, how often and how soon they agree draws, and how lost they were when they resigned. Play and Match use them for when the bot resigns and accepts or agrees draws.
+
+**True to life, Clearer, Exaggerated:** the app plays the style as learned when set to True to life (the default), and turns each player's difference from the others up two or three times for Clearer and Exaggerated, so it shows within one game. The clock and situation changes are never turned up. The panel's likeness figures are for True to life.
 
 ## Files
 
@@ -66,9 +77,9 @@ The steps are the ones in [`tools/styles`](../tools/styles), run on the game bas
 
 ## Using the trained styles in the app and the website
 
-The server gives the trained styles to the app it serves. The built-in files in `HumanChess/web` don't change.
+The server gives the trained styles to the app it serves, and the Mac app reads them from `data/trained` itself. The built-in files in `HumanChess/web` don't change.
 
-To make the Mac app and the website play the trained styles too, run:
+To make the website, and a Mac app downloaded from a release, play the trained styles too, run:
 
 ```sh
 python3 backend/train.py publish

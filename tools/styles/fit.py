@@ -7,10 +7,16 @@
 #   python fit.py three <key>     third pass: one set of weights per part of the game (opening, middlegame, endgame;
 #                                 style.js phase()), each pulled toward their whole-game style; kept only if it predicts
 #                                 their held-out moves better (data/<key>.fit3.json)
+#   python fit.py adjust <key>    small changes to those weights for fast chess and for classical games, and for when
+#                                 they are behind or ahead (Maia-3's expected score); each kept only if it predicts their
+#                                 held-out moves better (data/<key>.fit5.json)
 #   python fit.py basep           what the players share in each part of the game (data/base3.json)
 #   python fit.py held <key>      how well the weights the app will play predict their held-out moves (data/<key>.fit4.json)
 #   python fit.py combine <build.json>  writes styles.json and the opening books into the app, and data/report.json
-# The app plays base + AMP x (player - base): each player's own style, exaggerated so it shows in a single game.
+# The app plays base + amp x (player - base) + the adjustments: amp is 1 when "True to life" is chosen, up to AMP (3)
+# for "Exaggerated", so the style shows in a single game.
+# For players still active (extract.py), recent positions count more when measuring, as the bots should play like them
+# now; the second pass also tries weighting them more in training, and keeps that if it predicts better.
 # STYLE_DATA sets the folder for the intermediate files (default data/), STYLE_OUT where combine writes (default the app).
 import glob, json, os, shutil, sys
 from collections import Counter
@@ -27,6 +33,9 @@ lam2 = lambda positions: LAM2 * max(1.0, (40000 / positions) ** 2)
 # Each part of the game has about a third of the positions, so the same pull starts a third as far up.
 LAM3, PHASES = 10.0, ("opening", "middlegame", "endgame")
 lam3 = lambda positions: LAM3 * max(1.0, (13000 / max(positions, 1)) ** 2)
+# Adjustments for the clock and the situation are pulled toward none, harder with fewer positions.
+LAMA, SIT = 20.0, (0.3, 0.7)    # behind: Maia-3's expected score under 0.3; ahead: over 0.7
+lama = lambda positions: LAMA * max(1.0, (10000 / max(positions, 1)) ** 2)
 PHRASE = {
     "capture": "Captures", "trade": "Trades pieces evenly", "offerPiece": "Offers up a piece", "offerPawn": "Offers a pawn",
     "attack": "Adds pressure around the king", "pawn": "Pushes pawns", "rookPawn": "Pushes the a- and h-pawns", "storm": "Storms the enemy king with pawns",
@@ -40,15 +49,29 @@ PHRASE = {
 }   # no kingLate: endgame king moves mostly measure how often someone reaches endgames
 SHARP, CALM = ["offerPiece", "offerPawn", "exchangeSac", "storm", "attack"], ["trade", "queenTrade", "restrict", "quiet"]
 
-def load(key, min_ply=0, part=None, phases=False):
-    """part: 'fit' (9 in 10 positions), 'held' (every 10th) or None (all). phases: also return each position's part of the game."""
+def load(key, min_ply=0, part=None, phases=False, extra=False):
+    """part: 'fit' (9 in 10 positions), 'held' (every 10th) or None (all). phases: also return each position's part of the
+    game. extra: instead return a dict per position: phase, fast (0/1), v (Maia-3's expected score), rw (recency weight)."""
     idx = json.load(open(f"{DIR}/{key}.idx.json")); K = idx["K"]
     X = np.fromfile(f"{DIR}/{key}.X.bin", np.float32).reshape(-1, K)
     n, y, ply = np.array(idx["n"]), np.array(idx["y"]), np.array(idx["ply"])
     keep = ply >= min_ply
     if part: keep &= (np.arange(len(n)) % 10 == 0) == (part == "held")
     out = pick(X, n, y, keep)
+    if extra:
+        N = len(n); get = lambda k, d: np.array(idx.get(k) or [d] * N)
+        E = {"phase": get("phase", 1), "fast": get("fast", 0), "v": get("v", 0.5), "rw": recency(key, get("yr", 0))}
+        return (*out, {k: v[keep] for k, v in E.items()})
     return (*out, np.array(idx["phase"])[keep]) if phases else out
+
+def recency(key, yr):
+    """How much each position counts toward how they play now: for players still active, half as much every HALF years
+    back (a position of unknown date as if HALF years old); for the others, all the same. Averages 1."""
+    m = json.load(open(f"{DIR}/{key}.meta.json"))
+    if not m.get("active"): return np.ones(len(yr))
+    half = json.load(open(f"{DIR}/{key}.book.json")).get("half", 6.0) if os.path.exists(f"{DIR}/{key}.book.json") else 6.0
+    age = np.where(yr > 0, m["latest"] - yr, half).clip(0, None)
+    w = 0.5 ** (age / half); return w / w.mean()
 
 def pick(X, n, y, keep):
     """The positions where keep is true, with their rows of X."""
@@ -59,21 +82,44 @@ def pick(X, n, y, keep):
 def segs(n):
     off = np.concatenate([[0], np.cumsum(n)[:-1]]); return off, np.repeat(np.arange(len(n)), n)
 
-def scores(X, n, y, w):
-    """Per position: log probability of the move played, and whether it was the model's top choice."""
+def scores(X, n, y, w, base=None):
+    """Per position: log probability of the move played, and whether it was the model's top choice. base: scores per
+    move already given by other weights, added to X @ w."""
     off, seg = segs(n); s = (X @ np.asarray(w, np.float32)).astype(np.float64)
+    if base is not None: s = s + base
     m = np.maximum.reduceat(s, off); Z = np.add.reduceat(np.exp(s - m[seg]), off)
     return s[off + y] - m - np.log(Z), s[off + y] >= m
 
-def fit(X, n, y, lam, center):
+def mean(v, wt=None):
+    return float(np.average(v, weights=wt)) if len(v) else float("nan")
+
+def fit(X, n, y, lam, center, wts=None, base=None):
+    """The weights that best predict the moves played, pulled toward center. wts: how much each position counts (default
+    all 1). base: scores per move from other weights, fixed, so the fit is a change on top of them."""
     off, seg = segs(n); yi = off + y; center = np.asarray(center, np.float64)
+    wts = np.ones(len(n)) if wts is None else np.asarray(wts, np.float64)
+    wrow = wts[seg].astype(np.float32); Xy = (X[yi] * wts[:, None].astype(np.float32)).sum(0, dtype=np.float64)
     def f(w):
         s = (X @ w.astype(np.float32)).astype(np.float64)
+        if base is not None: s = s + base
         m = np.maximum.reduceat(s, off); e = np.exp(s - m[seg]); Z = np.add.reduceat(e, off)
-        ll = s[yi] - m - np.log(Z); p = (e / Z[seg]).astype(np.float32)
-        grad = (X.T @ p).astype(np.float64) - X[yi].sum(0, dtype=np.float64) + lam * (w - center)
-        return -ll.sum() + lam / 2 * ((w - center) ** 2).sum(), grad
+        ll = s[yi] - m - np.log(Z); p = (e / Z[seg]).astype(np.float32) * wrow
+        grad = (X.T @ p).astype(np.float64) - Xy + lam * (w - center)
+        return -(wts * ll).sum() + lam / 2 * ((w - center) ** 2).sum(), grad
     return minimize(f, center.copy(), jac=True, method="L-BFGS-B", options={"maxiter": 500}).x
+
+def rows(n, keep):
+    """The rows of X (one per legal move) of the positions where keep is true."""
+    off = np.concatenate([[0], np.cumsum(n)[:-1]])
+    return np.concatenate([np.arange(o, o + c) for o, c in zip(off[keep], n[keep])] or [np.zeros(0, int)])
+
+def by_phase(X, n, phase, W):
+    """Scores per move from per-phase weights W, each position with the weights for its part of the game."""
+    seg = segs(n)[1]; s = np.zeros(len(X)); ph = phase[seg]
+    for p, w in enumerate(W):
+        m = ph == p
+        if m.any(): s[m] = X[m] @ np.asarray(w, np.float32)
+    return s
 
 def plain(K):
     w = np.zeros(K); w[0] = 1.0; return w   # plain Maia: weight 1 on its log probability, nothing else
@@ -94,28 +140,34 @@ def base():
 
 def two(key):
     b = np.array(json.load(open(f"{DIR}/base.json"))["w"])
-    X, n, y = load(key, 0, "fit")
-    w = fit(X, n, y, lam2(len(n)), b)
-    XH, nH, yH = load(key, 0, "held")
-    rows = {"plain Maia": plain(len(b)), "all players": b, "their style": w, f"x{AMP:g}": b + AMP * (w - b)}
-    held = {k: [float(v.mean()) for v in scores(XH, nH, yH, v)] for k, v in rows.items()}
-    json.dump({"w": w.tolist(), "held": held, "n_held": int(len(nH))}, open(f"{DIR}/{key}.fit2.json", "w"))
-    print(f"{key:11} held out {len(nH):5}: " + "  ".join(f"{k} {ll:+.4f}/{top:.1%}" for k, (ll, top) in held.items()), flush=True)
+    X, n, y, E = load(key, 0, "fit", extra=True)
+    XH, nH, yH, EH = load(key, 0, "held", extra=True); hw = EH["rw"]
+    measure = lambda w: [mean(v, hw) for v in scores(XH, nH, yH, w)]
+    w = fit(X, n, y, lam2(len(n)), b); recent = False
+    if (E["rw"] != 1).any():     # still active: try counting recent positions more, and keep that if it predicts better
+        wr = fit(X, n, y, lam2(len(n)), b, wts=E["rw"])
+        if measure(wr)[0] > measure(w)[0]: w, recent = wr, True
+    cand = {"plain Maia": plain(len(b)), "all players": b, "their style": w, f"x{AMP:g}": b + AMP * (w - b)}
+    held = {k: measure(v) for k, v in cand.items()}
+    json.dump({"w": w.tolist(), "held": held, "n_held": int(len(nH)), "recent": recent}, open(f"{DIR}/{key}.fit2.json", "w"))
+    print(f"{key:11} held out {len(nH):5}{' (recent games count more)' if recent else ''}: "
+          + "  ".join(f"{k} {ll:+.4f}/{top:.1%}" for k, (ll, top) in held.items()), flush=True)
 
 def three(key):
-    w2 = np.array(json.load(open(f"{DIR}/{key}.fit2.json"))["w"])
-    X, n, y, ph = load(key, 0, "fit", phases=True)
-    XH, nH, yH, phH = load(key, 0, "held", phases=True)
-    wp, one_ll, one_top, by_ll, by_top, counts = [], [], [], [], [], []
+    f2 = json.load(open(f"{DIR}/{key}.fit2.json")); w2 = np.array(f2["w"])
+    X, n, y, E = load(key, 0, "fit", extra=True); ph, fw = E["phase"], E["rw"] if f2.get("recent") else None
+    XH, nH, yH, EH = load(key, 0, "held", extra=True); phH, hw = EH["phase"], EH["rw"]
+    wp, one_ll, one_top, by_ll, by_top, ws, counts = [], [], [], [], [], [], []
     for p in range(len(PHASES)):
         Xp, np_, yp = pick(X, n, y, ph == p)
-        wp.append(fit(Xp, np_, yp, lam3(len(np_)), w2) if len(np_) >= 200 else w2.copy())   # too few: their whole-game style
+        wp.append(fit(Xp, np_, yp, lam3(len(np_)), w2, wts=None if fw is None else fw[ph == p]) if len(np_) >= 200 else w2.copy())   # too few: their whole-game style
         XHp, nHp, yHp = pick(XH, nH, yH, phH == p); counts.append(int(len(np_)))
         if not len(nHp): continue
         a, b = scores(XHp, nHp, yHp, w2), scores(XHp, nHp, yHp, wp[p])
-        one_ll.append(a[0]); one_top.append(a[1]); by_ll.append(b[0]); by_top.append(b[1])
-    one = [float(np.concatenate(one_ll).mean()), float(np.concatenate(one_top).mean())]
-    by = [float(np.concatenate(by_ll).mean()), float(np.concatenate(by_top).mean())]
+        one_ll.append(a[0]); one_top.append(a[1]); by_ll.append(b[0]); by_top.append(b[1]); ws.append(hw[phH == p])
+    ws = np.concatenate(ws)
+    one = [mean(np.concatenate(one_ll), ws), mean(np.concatenate(one_top), ws)]
+    by = [mean(np.concatenate(by_ll), ws), mean(np.concatenate(by_top), ws)]
     keep = by[0] > one[0]
     json.dump({"wp": [w.tolist() for w in wp], "keep": bool(keep), "counts": counts, "held": {"one style": one, "by phase": by}},
               open(f"{DIR}/{key}.fit3.json", "w"))
@@ -142,15 +194,62 @@ def played(key):
     b, w2 = np.array(json.load(open(f"{DIR}/base.json"))["w"]), np.array(json.load(open(f"{DIR}/{key}.fit2.json"))["w"])
     return [b + AMP * (w2 - b)] * len(PHASES)
 
+def groups(E):
+    """The adjustments' groups of positions: by the clock, and by the situation (level positions get none)."""
+    return {"slow": E["fast"] == 0, "fast": E["fast"] == 1}, {"behind": E["v"] < SIT[0], "ahead": E["v"] > SIT[1]}
+
+def adjust(key):
+    """Changes on top of the weights for each part of the game: one for classical games and one for fast chess, then
+    one for when they are behind and one for when ahead. Each set is kept only if it predicts their held-out moves better."""
+    recent = json.load(open(f"{DIR}/{key}.fit2.json")).get("recent")
+    W = chosen(key)
+    X, n, y, E = load(key, 0, "fit", extra=True); XH, nH, yH, EH = load(key, 0, "held", extra=True)
+    fw, hw = (E["rw"] if recent else np.ones(len(n))), EH["rw"]
+    s, sH = by_phase(X, n, E["phase"], W), by_phase(XH, nH, EH["phase"], W)
+    segF, segH = segs(n)[1], segs(nH)[1]
+    zero = np.zeros(X.shape[1])
+    before = [mean(v, hw) for v in scores(XH, nH, yH, zero, sH)]
+    out, now = {"held": {"before": before}, "counts": {}}, before
+    for stage, (G, GH) in (("clock", (groups(E)[0], groups(EH)[0])), ("situation", (groups(E)[1], groups(EH)[1]))):
+        deltas, s2, sH2 = {}, s.copy(), sH.copy()
+        for g, keep in G.items():
+            out["counts"][g] = int(keep.sum())
+            if keep.sum() < 300: continue                  # too few positions to tell
+            r = rows(n, keep)
+            Xg, ng, yg = pick(X, n, y, keep)
+            d = fit(Xg, ng, yg, lama(keep.sum()), zero, wts=fw[keep], base=s[r])
+            deltas[g] = d
+            s2[keep[segF]] += X[keep[segF]] @ d.astype(np.float32)
+            mH = GH[g][segH]
+            if mH.any(): sH2[mH] += XH[mH] @ d.astype(np.float32)
+        after = [mean(v, hw) for v in scores(XH, nH, yH, zero, sH2)]
+        kept = bool(deltas) and after[0] > now[0]
+        out[stage] = {"kept": kept, "deltas": {g: d.tolist() for g, d in deltas.items()}}
+        out["held"]["with " + stage] = after
+        if kept: s, sH, now = s2, sH2, after
+    out["held"]["final"] = now
+    json.dump(out, open(f"{DIR}/{key}.fit5.json", "w"))
+    print(f"{key:11} adjustments: clock {'kept' if out['clock']['kept'] else 'not kept'}, situation {'kept' if out['situation']['kept'] else 'not kept'}; "
+          f"held out {before[0]:+.4f}/{before[1]:.1%} -> {now[0]:+.4f}/{now[1]:.1%}  {out['counts']}", flush=True)
+
+def kept_deltas(key):
+    """{group: weights} for the adjustments that were kept."""
+    if not os.path.exists(f"{DIR}/{key}.fit5.json"): return {}
+    f5 = json.load(open(f"{DIR}/{key}.fit5.json"))
+    return {g: np.array(d) for st in ("clock", "situation") if f5[st]["kept"] for g, d in f5[st]["deltas"].items()}
+
 def held(key):
-    XH, nH, yH, phH = load(key, 0, "held", phases=True)
-    ll, top = [], []
-    for p, w in enumerate(played(key)):
-        Xp, np_, yp = pick(XH, nH, yH, phH == p)
-        if len(np_): a = scores(Xp, np_, yp, w); ll.append(a[0]); top.append(a[1])
-    r = [float(np.concatenate(ll).mean()), float(np.concatenate(top).mean())]
+    """How the weights the app plays when "Exaggerated" (AMP) predict their held-out moves, adjustments included (they
+    are not exaggerated)."""
+    XH, nH, yH, EH = load(key, 0, "held", extra=True)
+    sH = by_phase(XH, nH, EH["phase"], played(key)); seg = segs(nH)[1]
+    GT, GS = groups(EH)
+    for g, d in kept_deltas(key).items():
+        m = {**GT, **GS}[g][seg]
+        if m.any(): sH[m] += XH[m] @ d.astype(np.float32)
+    r = [mean(v, EH["rw"]) for v in scores(XH, nH, yH, np.zeros(XH.shape[1]), sH)]
     json.dump({"as played": r}, open(f"{DIR}/{key}.fit4.json", "w"))
-    print(f"{key:11} as the app plays it: {r[0]:+.4f}/{r[1]:.1%}", flush=True)
+    print(f"{key:11} as the app plays it exaggerated: {r[0]:+.4f}/{r[1]:.1%}", flush=True)
 
 def san_first(u, after=None):
     import chess
@@ -196,6 +295,13 @@ def combine(keys, labels, names, traits):
                   "facts": facts, "games": meta["games"]}
         if phased and json.load(open(f"{DIR}/{k}.fit3.json"))["keep"]:
             out[k]["dp"] = [[round(float(v), 4) for v in w - bp[p]] for p, w in enumerate(chosen(k))]
+        # Adjustments that were kept: "at" for the clock (slow, fast), "as" for the situation (behind, ahead).
+        for name, gs in (("at", ("slow", "fast")), ("as", ("behind", "ahead"))):
+            ds = {g: [round(float(v), 4) for v in d] for g, d in kept_deltas(k).items() if g in gs}
+            if ds: out[k][name] = ds
+        if meta.get("habits"): out[k]["habits"] = meta["habits"]
+        if meta.get("active"): out[k]["recent"] = True
+    out["_"]["sit"] = list(SIT)
     return out
 
 def report(keys):
@@ -209,7 +315,12 @@ def report(keys):
             f3 = json.load(open(f"{DIR}/{k}.fit3.json")); h["by phase"] = f3["held"]["by phase"]; phase_kept = f3["keep"]
         else: phase_kept = False
         if os.path.exists(f"{DIR}/{k}.fit4.json"): h["as played"] = json.load(open(f"{DIR}/{k}.fit4.json"))["as played"]
+        adj = {}
+        if os.path.exists(f"{DIR}/{k}.fit5.json"):
+            f5 = json.load(open(f"{DIR}/{k}.fit5.json")); h["final"] = f5["held"]["final"]
+            adj = {"clock": f5["clock"]["kept"], "situation": f5["situation"]["kept"]}
         rep[k] = {"games": meta["games"], "positions": meta["positions"], "held_out": f2["n_held"], "by_phase": phase_kept,
+                  "recent": bool(f2.get("recent")), "fast_share": meta.get("fast_share"), **adj,
                   "held": {name: {"ll": round(v[0], 4), "top": round(v[1], 4)} for name, v in h.items()}}
     return rep
 
@@ -219,6 +330,7 @@ if __name__ == "__main__":
     elif mode == "base": base()
     elif mode == "two": two(sys.argv[2])
     elif mode == "three": three(sys.argv[2])
+    elif mode == "adjust": adjust(sys.argv[2])
     elif mode == "basep": basep()
     elif mode == "held": held(sys.argv[2])
     elif mode == "combine":

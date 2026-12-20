@@ -42,6 +42,19 @@ Your game is saved after every move, so quitting and reopening carries on
 where you left off.
 
 
+PLAYER TRAINING
+---------------
+The home page has a Player training panel. Its "Refresh games" button
+fetches the famous players' newest games, and "Train players" retrains
+their bots from them (the first training takes about half an hour).
+
+The app runs this itself, from the chess-hq folder it was built in, using
+Python from python.org. So if you move the chess-hq folder, run
+"bash build-mac.sh" again. Quitting the app stops a refresh or training
+that is running. The games and trained styles are kept in
+chess-hq/backend/data. More in chess-hq/backend/README.md.
+
+
 4. UPDATE IT
 ------------
 After pulling or making changes in chess-hq, run the build again:

@@ -7,8 +7,9 @@ It runs the steps in tools/styles (see its README) on backend/data/games.sqlite:
      Only for players whose games (or this code) changed since the last training: this is the slow part.
   3. Their opening book.
   4. Their style: what they do differently from the other players, over the whole game, and then separately in the
-     opening, middlegame and endgame. The split by phase is kept only for players where it predicts the moves they
-     really played (in held-out positions) better than one style for the whole game.
+     opening, middlegame and endgame, with small changes for fast chess and classical games and for when they are behind
+     or ahead. Each of these is kept only for players where it predicts the moves they really played (in held-out
+     positions) better. For players still active, recent games count more.
 The result goes to backend/data/trained/ (styles.json, book-<key>.json, report.json). The server hands those to the
 app in place of the built-in ones. Nothing in HumanChess/web changes unless you run `publish`.
 
@@ -18,7 +19,7 @@ Usage:  python3 backend/train.py            train (the players whose games chang
 Needs Python 3.10 or later; the first run makes backend/.venv with the packages in requirements.txt. The JavaScript
 steps run in jsc, the JavaScript engine built into macOS.
 """
-import concurrent.futures, glob, hashlib, json, os, re, shutil, subprocess, sys, threading, time
+import concurrent.futures, glob, hashlib, json, math, os, re, shutil, subprocess, sys, threading, time
 from datetime import datetime, timezone
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -66,7 +67,8 @@ class Runner:
         tail = []
         for line in p.stdout:
             line = line.rstrip()
-            if line: self.log(line); tail = (tail + [line])[-5:]
+            if not line or " while parsing <Game at " in line: continue   # python-chess on a damaged game, which extract.py skips and counts
+            self.log(line); tail = (tail + [line])[-5:]
         code = p.wait()
         with self.lock: self.procs.discard(p)
         if self.cancelled() or self.stopped: raise Cancelled()
@@ -126,7 +128,7 @@ def _train(log, progress, cancelled, everyone, runner):
     changed = [k for k in keys if state.get("code") != code or old.get(k) != prints[k]
                or not all(os.path.exists(os.path.join(WORK, f"{k}{x}")) for x in (".pos.jsonl", ".book.json", ".meta.json"))]
     log(f"Training {len(keys)} players; reading positions again for {len(changed)}: " + (", ".join(P[k]["label"] for k in changed) or "none"))
-    total = 3 * len(changed) + 4 * len(keys) + 4
+    total = 3 * len(changed) + 5 * len(keys) + 4
     done = 0
 
     def tick(what):
@@ -138,10 +140,13 @@ def _train(log, progress, cancelled, everyone, runner):
     fit = lambda *args: [PY, "-u", os.path.join(STY, "fit.py"), *args]
     # Positions are re-read for changed players, so their old weights must not count until they are fitted again.
     for k in changed:
-        for x in (".fit.json", ".fit2.json", ".fit3.json", ".fit4.json"):
+        for x in (".fit.json", ".fit2.json", ".fit3.json", ".fit4.json", ".fit5.json"):
             if os.path.exists(os.path.join(WORK, k + x)): os.remove(os.path.join(WORK, k + x))
     runner.each(changed, lambda k: ([PY, "-u", os.path.join(STY, "extract.py"), k, os.path.join(WORK, "pgn", f"{k}.pgn"), P[k]["pattern"].pattern], env), "Maia-3 positions", tick)
     runner.each(changed, lambda k: (js("book.mjs", k, WORK), env), "Opening book", tick)
+    # The slow part is done and kept: if a later step fails or is stopped, the next training starts after it.
+    kept = {k: v for k, v in old.items() if k in keys} if state.get("code") == code else {}
+    json.dump({"code": code, "players": {**kept, **{k: prints[k] for k in changed}}}, open(state_file, "w"))
     # Every legal move described: seconds a player, so made again by each training rather than kept.
     runner.each(keys, lambda k: (js("features.mjs", k, WORK), env), "Describing moves", tick)
     runner.each(changed, lambda k: (fit("one", k), env), "First pass", tick)
@@ -152,6 +157,7 @@ def _train(log, progress, cancelled, everyone, runner):
     runner.run(fit("base"), env); tick("Shared style")
     runner.each(keys, lambda k: (fit("two", k), env), "Own style", tick)
     runner.each(keys, lambda k: (fit("three", k), env), "Style by phase", tick)
+    runner.each(keys, lambda k: (fit("adjust", k), env), "Clock and situation", tick)
     runner.run(fit("basep"), env); tick("Shared style by phase")
     runner.each(keys, lambda k: (fit("held", k), env), "Checking", tick)
     runner.run(js("config.mjs", WORK), env); tick("Writing")
@@ -202,6 +208,8 @@ if __name__ == "__main__":
     rep = train(progress=lambda d, t, w: print(f"[{d}/{t}] {w}", flush=True), everyone=cmd == "all")
     for k, r in rep.items():
         h = r["held"]
-        print(f"{k:11} {r['games']:6} games  guesses their move: Maia alone {h['maia']['top']:.1%}, learned style "
-              f"{h.get('by phase' if r['by_phase'] else 'style')['top']:.1%}, as played here {h['as played']['top']:.1%}")
+        life = h.get("final") or h.get("by phase" if r["by_phase"] else "style")
+        print(f"{k:11} {r['games']:6} games  chance given to their move: Maia alone {math.exp(h['maia']['ll']):.1%}, "
+              f"true to life {math.exp(life['ll']):.1%}, exaggerated {math.exp(h['as played']['ll']):.1%}; "
+              f"first choice theirs {h['maia']['top']:.1%} -> {life['top']:.1%}")
     print(f"Done in {(time.time() - t0) / 60:.0f} min")

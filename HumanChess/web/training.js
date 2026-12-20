@@ -1,11 +1,12 @@
 // Player training, on the home page: the game base (every famous player's real games) and the training that turns them
-// into styles. Both run in the backend (backend/server.py) on your Mac; this panel shows them and starts them. Opened
-// any other way (the website, the Mac app) the panel just says how to start it.
+// into styles. Both run in the backend (backend/server.py) on your Mac; this panel shows them and starts them. The Mac
+// app built by build-mac.sh runs the backend itself. Opened any other way (the website, a downloaded Mac app) the
+// panel just says how to start it.
 import { PLAYERS } from './players.js';
 
 const $ = id => document.getElementById(id);
 const api = (path, post) => fetch('./api/' + path, post ? { method: 'POST', headers: { 'X-Chess-Ai0': '1' } } : { cache: 'no-store' })
-  .then(r => r.json().then(d => r.ok ? d : Promise.reject(new Error(d.error || r.statusText))));
+  .then(r => r.json().then(d => r.ok ? d : Promise.reject(Object.assign(new Error(d.error || r.statusText), { why: d.error }))));
 let on = false, live = null, timer = 0, trainedAt = null;
 const nf = new Intl.NumberFormat('en'), pc = v => (v * 100).toFixed(1) + '%';
 function ago(iso) {
@@ -13,8 +14,15 @@ function ago(iso) {
   const s = (Date.now() - Date.parse(iso)) / 1000;
   return s < 90 ? 'just now' : s < 5400 ? `${Math.round(s / 60)} minutes ago` : s < 129600 ? `${Math.round(s / 3600)} hours ago` : `${Math.round(s / 86400)} days ago`;
 }
-// The share of held-out positions where a bot's first choice was the move the player really played.
-const trained = r => r.held[r.by_phase ? 'by phase' : 'style'].top;
+// The style the bots play true to life (with each adjustment that was kept), measured on positions held out of training:
+// how often its first choice was the player's move (top), and the typical chance it gives that move (from the log likelihood).
+const pick = r => r.held.final || r.held[r.by_phase ? 'by phase' : 'style'], chance = h => Math.exp(h.ll);
+// What else the style takes into account, where that predicted their real moves better.
+const kept = r => [r.by_phase && 'phase', r.clock && 'clock', r.situation && 'situation', r.recent && 'recent games'].filter(Boolean);
+const both = (r, f, prev) => {
+  const was = prev ? f(prev.final || prev[r.by_phase ? 'by phase' : 'style'] || prev.style) : null, now = f(pick(r));
+  return `${pc(f(r.held.maia))} → <b>${pc(now)}</b>` + (was != null ? ` <small>(${now >= was ? '+' : ''}${((now - was) * 100).toFixed(1)} since last time)</small>` : '');
+};
 
 function render(st) {
   const gb = st.gamebase, rep = st.training, job = st.job, busy = job?.state === 'running';
@@ -24,7 +32,7 @@ function render(st) {
   $('tTrained').textContent = rep ? ago(rep.trained) : 'not yet';
   const rows = rep ? Object.values(rep.players) : [];
   const avg = f => rows.reduce((a, r) => a + f(r), 0) / rows.length;
-  $('tLike').textContent = rows.length ? `${pc(avg(trained))} vs ${pc(avg(r => r.held.maia.top))}` : '–';
+  $('tLike').textContent = rows.length ? `${pc(avg(r => chance(r.held.maia)))} → ${pc(avg(r => chance(pick(r))))}` : '–';
   $('tRefresh').disabled = $('tTrain').disabled = busy;
   $('tTrain').disabled ||= !gb.total;
   $('tStop').hidden = !busy;
@@ -44,10 +52,10 @@ function render(st) {
   $('tReload').hidden = !rep || rep.trained === trainedAt;
   $('tRows').innerHTML = Object.entries(gb.players).sort((a, b) => b[1].games - a[1].games).map(([k, g]) => {
     const r = rep?.players[k], name = PLAYERS[k]?.name || k, fresh = r ? g.games - (r.base_games || 0) : 0;
-    const prev = r?.previous?.held, was = prev ? (prev[r.by_phase ? 'by phase' : 'style'] || prev.style)?.top : null;
-    const like = r ? `${pc(r.held.maia.top)} → <b>${pc(trained(r))}</b>` + (was != null ? ` <small>(${trained(r) >= was ? '+' : ''}${((trained(r) - was) * 100).toFixed(1)} since last time)</small>` : '') : '–';
+    const prev = r?.previous?.held;
     return `<tr><th scope="row">${name}</th><td>${nf.format(g.games)}<small>${g.lichess ? ` · ${nf.format(g.lichess)} from Lichess` : ''}</small></td>`
-      + `<td>${fresh > 0 ? '+' + nf.format(fresh) : '–'}</td><td>${like}</td><td>${r ? (r.by_phase ? 'Yes' : 'No') : '–'}</td></tr>`;
+      + `<td>${fresh > 0 ? '+' + nf.format(fresh) : '–'}</td><td>${r ? both(r, h => h.top, prev) : '–'}</td><td>${r ? both(r, chance, prev) : '–'}</td>`
+      + `<td>${r ? kept(r).join(' · ') || 'one style' : '–'}</td></tr>`;
   }).join('');
 }
 
@@ -58,8 +66,11 @@ async function poll() {
     const st = await api('status');
     live = true; render(st);
     timer = setTimeout(poll, st.job?.state === 'running' ? 1000 : 15000);
-  } catch {
-    if (live === null) { live = false; $('tOff').hidden = false; $('tOn').hidden = true; } // not served by the backend
+  } catch (e) {
+    if (live === null) { // not served by the backend; the Mac app says why
+      live = false; $('tOff').hidden = false; $('tOn').hidden = true;
+      if (e.why) { $('tWhy').textContent = e.why; $('tWhy').hidden = false; }
+    }
     else timer = setTimeout(poll, 5000); // the server went away for a moment
   }
 }

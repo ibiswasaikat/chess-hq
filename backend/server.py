@@ -10,7 +10,7 @@ One job runs at a time. It listens on 127.0.0.1 only, and answers only pages it 
 
 Usage: python3 backend/server.py [--port 8765] [--open]
 """
-import argparse, collections, http.server, json, os, re, subprocess, sys, threading, time, traceback
+import argparse, collections, http.server, json, os, re, signal, subprocess, sys, threading, time, traceback
 from urllib.parse import urlsplit
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -121,11 +121,28 @@ class Handler(http.server.SimpleHTTPRequestHandler):
         return self.reply(202, JOB.view())
 
 
+def shut_down(*_):
+    """Stops a running refresh or training (and the programs it started), then the server."""
+    if JOB and JOB.state == "running":
+        JOB.stop(); time.sleep(1)
+    os._exit(0)
+
+
+def watch_parent(pid):
+    """The Mac app starts the server with --parent: when the app is gone, so is the server."""
+    while True:
+        time.sleep(2)
+        if os.getppid() != pid: shut_down()
+
+
 def main():
     ap = argparse.ArgumentParser(description="Chess Ai0 with player training, on this Mac")
     ap.add_argument("--port", type=int, default=8765)
     ap.add_argument("--open", action="store_true", help="open the app in your browser")
+    ap.add_argument("--parent", type=int, help="stop when this process (the Mac app) ends")
     a = ap.parse_args()
+    signal.signal(signal.SIGTERM, shut_down)
+    if a.parent: threading.Thread(target=watch_parent, args=(a.parent,), daemon=True).start()
     srv = http.server.ThreadingHTTPServer(("127.0.0.1", a.port), Handler)
     url = f"http://127.0.0.1:{a.port}/"
     print(f"Chess Ai0 with player training: {url}  (Ctrl-C to stop)", flush=True)

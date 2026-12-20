@@ -18,6 +18,7 @@ xcrun swiftc -O -parse-as-library -target "$(uname -m)-apple-macos13.3" HumanChe
 cp mac/Info.plist "$build/Contents/Info.plist"
 cp mac/AppIcon.icns "$build/Contents/Resources/AppIcon.icns"
 cp -R HumanChess/web "$build/Contents/Resources/web"
+pwd > "$build/Contents/Resources/backend-source.txt"   # so the app can run the player training backend from this folder
 xattr -cr "$build"                       # drop the "downloaded from the internet" marks
 codesign --force --sign - "$build"       # signed for this Mac only
 

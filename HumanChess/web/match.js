@@ -1,99 +1,80 @@
-// Match: two sides play each other while you watch. A side is a famous player, an engine or Maia-3 at a strength,
-// or you, taking turns on this board. Each move comes with its reasons, Stockfish scores every position for the bar
-// and the graph, and any moment can go to Analysis.
+// Match: two famous players play each other while you watch, on a clock if you like. Each move comes with its reasons,
+// Stockfish scores every position for the bar and the graph, and any moment can go to Analysis.
 import { Chess } from './chess.js';
 import { makeBoard } from './board.js';
-import { Engine, PERSONAS, playsAt } from './sf.js';
+import { Engine } from './sf.js';
 import { PLAYERS, GROUPS } from './players.js';
 import { loadOpenings, openingOf } from './openings.js';
-import { maia, ask, STY, styled, sharpness, getBook, fromBook, check, strictness, warmth, choose, weighed, explain, rowsHtml, linesHtml, score, pct, pawns, sans, winChance, clamp } from './brain.js';
+import { maia, ask, STY, styled, sharpness, getBook, fromBook, check, strictness, warmthFor, FIDS, FID_HINT, resignAt, drawPlan, choose, weighed, explain, rowsHtml, score, pct, pawns, winChance, clamp } from './brain.js';
 
 const $ = id => document.getElementById(id), R = Math.random, KEY = 'chess-ai0-match';
-const MSF = new Engine(); // Stockfish for the sides: its own moves, and the check on the famous players' choices
+const MSF = new Engine(); // Stockfish checking the players' choices
 const EV = new Engine();  // Stockfish scoring every position, for the bar and the graph
-// The other engines get one each per colour, made when first needed, so two of a kind keep their own game and personality.
-const OWN = { w: {}, b: {} }, eng = (s, c) => s.eng === 'stockfish' ? MSF : (OWN[c][s.eng] ||= new Engine(s.eng));
-const stopSides = () => { MSF.stop(); for (const c of 'wb') for (const E of Object.values(OWN[c])) E.stop(); };
 const GMS = Object.keys(PLAYERS).filter(id => STY[id]);
-const BUDGET = { slow: 4000, normal: 1800, fast: 800 }; // roughly how long a move takes, in milliseconds
+// The clocks, as in Play: [name, seconds each, seconds added per move]. Any clock makes it a fast game for the players'
+// style, opening book and habits; with no clock they play as in classical games, at a pace you can follow.
+const TIMES = [['1+0', 60, 0], ['3+2', 180, 2], ['5+3', 300, 3], ['10+5', 600, 5], ['No clock', 0, 0]];
 const COL = { w: 'White', b: 'Black' }, other = c => c === 'w' ? 'b' : 'w';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const initials = n => { const w = n.split(' '); return (w[0][0] + (w.length > 1 ? w.at(-1)[0] : '')).toUpperCase(); };
 
 // ---------- who can play ----------
-// The menus' values: you, p:<player>, sf:<strength> or pa:<strength> (9999 is full strength), rd:<personality> (Rodent at
-// full strength; none for its own), lz (Lozza, always full strength) or m:<rating>.
-// kind 'uci' is an engine searching for its best move: eng says which.
-const SF_AT = [9999, 2800, 2400, 2000, 1600], PA_AT = [9999, 2500, 2000, 1500, 1000], MAIA_AT = [2200, 1800, 1500, 1100];
-const RD_AS = ['', 'Tal', 'Alekhine', 'Morphy', 'Fischer', 'Kasparov', 'Anand', 'Karpov', 'Petrosian'], persona = id => PERSONAS.find(x => x.id === id);
-const strength = (k, x) => playsAt(k, x) === 9999 ? 'full strength' : 'strength ' + playsAt(k, x);
-function side(v) {
-  const [k, x] = String(v).split(':');
-  if (k === 'p' && STY[x] && PLAYERS[x]) {
-    const p = PLAYERS[x], gr = GROUPS.find(g => g.id === p.group);
-    return { v, kind: 'gm', id: x, elo: p.elo, name: p.name, short: STY[x].label, tone: 'g-' + p.group, mono: initials(p.name), sub: `${gr.one} · plays at ${p.elo}` };
-  }
-  if (k === 'lz') return { v, kind: 'uci', eng: 'lozza', elo: 9999, name: 'Lozza 12', short: 'Lozza', tone: 'e-lozza', mono: 'LZ', sub: 'Engine · full strength' };
-  if (k === 'sf' && +x > 0) return { v, kind: 'uci', eng: 'stockfish', elo: +x, name: 'Stockfish 19', short: 'Stockfish', tone: 'e-stockfish', mono: 'SF', sub: 'Engine · ' + strength('stockfish', +x) };
-  if (k === 'pa' && +x > 0) return { v, kind: 'uci', eng: 'patricia', elo: playsAt('patricia', +x), name: 'Patricia 5.1', short: 'Patricia', tone: 'e-patricia', mono: 'PA', sub: 'Engine · ' + strength('patricia', +x) };
-  if (k === 'rd' && (!x || persona(x))) {
-    const p = persona(x);
-    return { v, kind: 'uci', eng: 'rodent', elo: 9999, persona: p?.id, name: p ? `Rodent IV as ${p.name}` : 'Rodent IV', short: p ? `Rodent-${p.name}` : 'Rodent', tone: 'e-rodent', mono: 'RD', sub: p ? `Engine · ${p.name} personality` : 'Engine · full strength' };
-  }
-  if (k === 'm' && +x > 0) return { v, kind: 'maia', elo: +x, name: 'Maia-3', short: 'Maia-3', tone: 'e-maia', mono: 'M3', sub: `Engine · plays like a ${x} player` };
-  return { v: 'you', kind: 'you', name: 'You', short: 'You', tone: 'you', mono: 'You', sub: 'Your moves, on this board' };
+// The menus' values: p:<player>. Only famous players play here; engines are for Play and Analysis.
+const valid = v => { const [k, x] = String(v).split(':'); return k === 'p' && !!STY[x] && !!PLAYERS[x]; };
+const any = k => GMS.length ? 'p:' + GMS[Math.min(k, GMS.length - 1)] : null;
+function side(v, fallback = any(0)) {
+  if (!valid(v)) v = valid(fallback) ? fallback : any(0);
+  if (!v) return { v: '', id: null, elo: 0, name: 'No players', short: 'Nobody', tone: '', mono: '?', sub: "The players' styles didn't load" };
+  const x = v.slice(2), p = PLAYERS[x], gr = GROUPS.find(g => g.id === p.group);
+  return { v, id: x, elo: p.elo, name: p.name, short: STY[x].label, tone: 'g-' + p.group, mono: initials(p.name), sub: `${gr.one} · plays at ${p.elo}` };
 }
 function options() {
   const o = (v, t) => `<option value="${v}">${t}</option>`;
-  return `<optgroup label="People">${o('you', 'You, on this board')}</optgroup>`
-    + GROUPS.map(gr => `<optgroup label="${gr.name}">` + GMS.filter(id => PLAYERS[id].group === gr.id).sort((a, b) => PLAYERS[b].elo - PLAYERS[a].elo)
-      .map(id => o('p:' + id, `${PLAYERS[id].name} (${PLAYERS[id].elo})`)).join('') + '</optgroup>').join('')
-    + `<optgroup label="Engines">${SF_AT.map(e => o('sf:' + e, `Stockfish 19, ${strength('stockfish', e)}`)).join('')}${PA_AT.map(e => o('pa:' + e, `Patricia 5.1, ${strength('patricia', e)}`)).join('')}`
-    + `${o('lz', 'Lozza 12, full strength')}${MAIA_AT.map(e => o('m:' + e, `Maia-3, plays like ${e}`)).join('')}</optgroup>`
-    + `<optgroup label="Rodent IV, full strength">${RD_AS.map(x => o('rd:' + x, x ? `Rodent IV as ${x}` : 'Rodent IV, its own self')).join('')}</optgroup>`;
+  return GROUPS.map(gr => `<optgroup label="${gr.name}">` + GMS.filter(id => PLAYERS[id].group === gr.id).sort((a, b) => PLAYERS[b].elo - PLAYERS[a].elo)
+    .map(id => o('p:' + id, `${PLAYERS[id].name} (${PLAYERS[id].elo})`)).join('') + '</optgroup>').join('');
 }
 
 // ---------- the game ----------
-let S = { w: side('p:tal'), b: side('p:petrosian') }, speed = 'normal', flip = false;
+let S = { w: side('p:tal'), b: side('p:petrosian', any(1)) }, time = '3+2', fid = 'life', flip = false;
 let g, fens, hist, recs, evals, vg, phase = 'ready', over = null, winner, view = null, lost, msg = '';
+let clk = { w: 0, b: 0 }, inc = 0, timed = false;
 let token = 0, evGen = 0, evBusy = false, shown = false, resume = false, copy = async () => false, analyse = () => {};
-// A side's name in sentences; with its colour when both sides have the same name.
+// A side's name in sentences; with its colour when both sides are the same player.
 const tag = c => S.w.short === S.b.short ? `${S[c].short} (${COL[c]})` : S[c].short;
 const ucis = (k = hist.length) => hist.slice(0, k).map(m => m.lan);
 const at = () => view ?? hist.length; // the half-move shown: the latest, unless you are looking back
 const label = k => { const p = k - 1; return `${(p >> 1) + 1}${p % 2 ? '…' : '.'}${hist[p].san}`; };
 const sc = v => Math.abs(v) >= 10000 ? 'mate' : pawns(v); // a score in pawns, or mate once it is on the board
+const tc = () => TIMES.find(t => t[0] === time) || TIMES[1];
+function setClocks() { const t = tc(); timed = t[1] > 0; clk = { w: t[1] * 1000, b: t[1] * 1000 }; inc = t[2] * 1000; }
 
 function fresh() {
-  token++; evGen++; stopSides(); EV.stop();
+  token++; evGen++; MSF.stop(); EV.stop();
   g = new Chess(); fens = [g.fen()]; hist = []; recs = []; evals = []; vg = null;
   over = null; winner = undefined; view = null; lost = { w: 0, b: 0 }; msg = '';
-  board.reset();
+  setClocks(); board.reset();
 }
 const board = makeBoard($('mBoard'), {
   state: () => view === null ? { g, flip, last: hist.at(-1) || null } : { g: vg ||= new Chess(fens[view]), flip, last: hist[view - 1] || null },
-  canMove: () => shown && phase === 'run' && !over && view === null && S[g.turn()].kind === 'you',
-  onMove: m => apply(m),
+  canMove: () => false, // you watch; the players move
+  onMove: () => {},
 });
 
 // Start, Pause, Resume, or a rematch with the colours swapped.
 function go() {
   if (phase === 'run') return pause();
   if (phase === 'over') { [S.w, S.b] = [S.b, S.w]; fresh(); phase = 'ready'; }
-  if (phase === 'ready') { MSF.newGame().catch(() => {}); for (const c of 'wb') if (S[c].kind === 'uci' && S[c].eng !== 'stockfish') eng(S[c], c).newGame().catch(() => {}); }
+  if (phase === 'ready') MSF.newGame().catch(() => {});
   phase = 'run'; msg = ''; view = null; vg = null; board.draw(); save(); step(); evalNext();
 }
-function pause(why = '') { phase = 'pause'; msg = why; token++; stopSides(); render(); save(); }
+function pause(why = '') { phase = 'pause'; msg = why; token++; MSF.stop(); render(); save(); }
 
 async function step() {
   render();
-  if (phase !== 'run' || over) return;
-  const c = g.turn(), s = S[c];
-  if (s.kind === 'you') return; // the board takes your move
-  if (s.kind !== 'uci' && !maia.ready) return; // goes on when Maia-3 is ready
-  const my = ++token, t0 = performance.now();
+  if (phase !== 'run' || over || !maia.ready || !S.w.id || !S.b.id) return; // goes on when Maia-3 is ready
+  const c = g.turn(), s = S[c], my = ++token, t0 = performance.now();
   let r;
-  try { r = await decide(s, c); } catch (e) { if (my === token) { console.error(e); pause(`${tag(c)} couldn't move (${e.message}). Press Resume to try again.`); } return; }
+  try { r = await decide(s, c, t0); } catch (e) { if (my === token) { console.error(e); pause(`${tag(c)} couldn't move (${e.message}). Press Resume to try again.`); } return; }
   if (my !== token) return;
   await sleep(Math.max(0, r.wait - (performance.now() - t0)));
   if (my !== token) return;
@@ -101,53 +82,64 @@ async function step() {
   apply(r.m, r.rec);
 }
 
-// How a side picks its move, as in Play: an engine searches; Maia-3 plays a human move for its rating; a famous player
-// plays their book move or Maia-3 tilted by their style, checked by Stockfish from 1600 up.
-async function decide(s, c) {
-  const ms = g.moves({ verbose: true }), legal = ms.map(m => m.lan), moves = ucis(), ply = hist.length, fen = g.fen(), budget = BUDGET[speed];
-  if (s.kind === 'uci') {
-    const r = await eng(s, c).search({ moves, elo: s.elo, ms: budget * (.7 + R() * .5), multipv: 3, persona: s.persona });
-    const m = ms.find(x => x.lan === r.best) || ms[0], ranked = [...r.lines].sort((a, b) => score(b) - score(a)), top = ranked.slice(0, 3), mine = ranked.find(l => l.pv[0] === m.lan);
-    if (mine && !top.includes(mine)) top.push(mine);
-    const best = !ranked.length || (!!mine && score(ranked[0]) - score(mine) < 30);
-    const t = `${tag(c)} played ${m.san}` + (r.depth < 64 ? ` after searching to depth ${r.depth}.` : '.') + (best || playsAt(s.eng, s.elo) === 9999 ? '' : ' At this strength it sometimes passes over its best move on purpose.');
-    return { m, wait: 350, resign: gives(c, ranked.length ? score(ranked[0]) : null), rec: { t, h: linesHtml(top.map(l => ({ l, san: sans(fen, l.pv) })), m.san) } };
-  }
-  const id = s.kind === 'gm' ? s.id : null, opp = S[other(c)].kind === 'you' ? null : S[other(c)].short;
-  const out = await ask(fens.slice(-8), legal, s.elo);
-  if (id) await getBook(id);
-  const book = id && fromBook(id, s.elo, ply, fen, legal), st = id && !book ? styled(id, fen, hist.at(-1)?.lan || '', legal, out.probs) : null;
+// How long to think, from the clock, as in Play: quick on book moves, recaptures and obvious replies, slow when several
+// moves look good, now and then a long think, and hurried when time runs short. With no clock, about two seconds.
+const gauss = () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R());
+function think(p, i, v, c, book) {
+  const top = Math.max(...p), ply = hist.length, H = -p.reduce((a, x) => a + (x > 1e-9 ? x * Math.log(x) : 0), 0), last = hist.at(-1);
+  if (!timed) return 1800 * (book ? .35 : ply < 8 ? .5 : clamp(.45 + H / 2.2, .45, 1.4)) * (top > .93 ? .5 : 1) * (.8 + R() * .4);
+  const L = clk[c];
+  let t = L / 38 + inc * .7;
+  t *= .25 + clamp(H / 2.2, 0, 1) * 1.5;
+  if (ply < 8) t *= .3; else if (ply < 16) t *= .65;
+  if (last && v.captured && v.to === last.to) t *= top > .6 ? .25 : .6;
+  if (p.length === 1 || top > .93) t *= .3;
+  if (R() < .05 && ply > 14 && H > 1) t *= 2.6;
+  t *= Math.exp(gauss() * .5) * (book ? .4 : 1);
+  return clamp(t, 350 + R() * 350, Math.max(400, Math.min(L * .12, 45000)));
+}
+// How a famous player picks a move, as in Play: their book move from their own games, or Maia-3 at their rating tilted
+// by their style, then Stockfish's check from 1600 up. Under 20 seconds they play worse, as people do.
+async function decide(s, c, t0) {
+  const ms = g.moves({ verbose: true }), legal = ms.map(m => m.lan), moves = ucis(), ply = hist.length, fen = g.fen(), id = s.id;
+  const rush = timed ? clamp(1 - clk[c] / 20000, 0, 1) : 0, elo = Math.max(600, s.elo - 400 * rush);
+  const out = await ask(fens.slice(-8), legal, elo);
+  await getBook(id);
+  const ctx = { fid, fast: timed, wdl: out.wdl };
+  const book = fromBook(id, s.elo, ply, fen, legal, timed), st = !book ? styled(id, fen, hist.at(-1)?.lan || '', legal, out.probs, ctx) : null;
   let p = st ? st.p : out.probs, chk = null;
   if (book) { p = legal.map(() => 0); for (const [j, n] of book.l) p[j] = n / book.n; }
-  if (st && strictness(s.elo)[0] > 0) {
-    try { chk = await check({ sf: MSF, moves, legal, p, pb: st.pb, x: st.x, elo: s.elo, sharp: sharpness(id), ms: clamp(budget * .85, 650, 3500) }); } catch {}
+  const top = p.indexOf(Math.max(...p)), wait = think(p, top, ms[top], c, book);
+  // Stockfish checks while they think; with seconds left there is no time to look deeply.
+  if (st && strictness(elo)[0] > 0 && !(timed && clk[c] < 5000)) {
+    try { chk = await check({ sf: MSF, moves, legal, p, pb: st.pb, x: st.x, elo, sharp: sharpness(id), ms: clamp(wait * .85 - (performance.now() - t0), 150, 3500) }); } catch {}
     if (chk) p = chk.p;
   }
-  const [T, cut] = warmth(s.elo, ply), i = book ? choose(p, 1) : choose(p, T, cut), m = ms[i];
-  // Quick on book moves and obvious ones, slower when several moves look good.
-  const top = Math.max(...p), H = -p.reduce((a, x) => a + (x > 1e-9 ? x * Math.log(x) : 0), 0);
-  const wait = budget * (book ? .35 : ply < 8 ? .5 : clamp(.45 + H / 2.2, .45, 1.4)) * (top > .93 ? .5 : 1) * (.8 + R() * .4);
-  const seen = weighed({ id, ms, legal, p, i, st, book, chk, elo: s.elo, opp });
-  const t = id ? explain(seen, tag(c)) : `${tag(c)} played ${m.san}. It expects ${pct(seen.mine.p)} of ${seen.elo} players to choose that here.`;
-  return { m, wait, resign: gives(c, chk?.best, out.wdl[2] + out.wdl[1] / 2), rec: { t, h: rowsHtml(seen), b: !!book } };
+  const [T, cut] = warmthFor(fid, elo, ply), i = book ? choose(p, 1) : choose(p, T + .15 * rush, cut), m = ms[i];
+  const seen = weighed({ id, ms, legal, p, i, st, book, chk, elo, opp: S[other(c)].short });
+  return { m, wait, resign: gives(c, chk?.best, out.wdl[2] + out.wdl[1] / 2), rec: { t: explain(seen, tag(c)), h: rowsHtml(seen), b: !!book } };
 }
-// Resigns after three hopeless turns in a row past move 20, as people do: 7 pawns down by Stockfish's score
-// (the scoring engine's, else its own), or with no score, Maia-3 giving it under a 5% chance.
+// Resigns after three hopeless turns in a row past move 20, as people do: as far down by Stockfish's score (the scoring
+// engine's, else the check's) as their own games show they resign at, or with no score, Maia-3 giving it under a 5%
+// chance. Not while the other side is about to run out of time.
 function gives(c, own, win) {
   const v = evals[hist.length], mine = v !== undefined ? v * (c === 'w' ? 1 : -1) : own ?? null;
-  lost[c] = (mine !== null ? mine <= -700 : win !== undefined && win < .05) ? lost[c] + 1 : 0;
-  return lost[c] >= 3 && hist.length > 40;
+  lost[c] = (mine !== null ? mine <= resignAt(S[c].id, timed) : win !== undefined && win < .05) ? lost[c] + 1 : 0;
+  return lost[c] >= 3 && hist.length > 40 && !(timed && clk[other(c)] < 15000);
 }
-// Long, level games end in a draw by agreement, as between people: from move 50, after 16 half-moves within 0.3 pawns.
+// Level games end in a draw by agreement, as between people: once both players' games show they would agree one (the
+// earliest fifth of their draws), after enough half-moves in a row within 0.3 pawns (fewer for players who draw often).
 function agreed() {
-  if (S.w.kind === 'you' || S.b.kind === 'you' || hist.length < 100) return false;
-  for (let k = hist.length - 16; k <= hist.length; k++) if (evals[k] === undefined || Math.abs(evals[k]) >= 30) return false;
+  const a = drawPlan(S.w.id, timed), b = drawPlan(S.b.id, timed), from = Math.max(a.from, b.from), calm = Math.max(a.calm, b.calm);
+  if (hist.length < from) return false;
+  for (let k = hist.length - calm; k <= hist.length; k++) if (evals[k] === undefined || Math.abs(evals[k]) >= 30) return false;
   return true;
 }
 function apply(m, rec) {
   const c = g.turn();
   let mv; try { mv = g.move(m); } catch { return; }
   hist.push(mv); fens.push(g.fen()); recs.push(rec || { t: `${tag(c)} played ${mv.san}.`, h: '' });
+  if (timed && hist.length > 2) clk[c] += inc; // clocks start after each side's first move
   if (view === null) board.moved(mv);
   evalNext();
   const end = g.isCheckmate() ? [`Checkmate. ${tag(c)} wins.`, c] : g.isStalemate() ? ['Stalemate. A draw.'] : g.isInsufficientMaterial() ? ['Not enough pieces left to win. A draw.']
@@ -156,7 +148,30 @@ function apply(m, rec) {
   if (end) return finish(...end);
   save(); step();
 }
-function finish(text, win) { token++; stopSides(); phase = 'over'; over = text; winner = win; render(); save(); }
+function finish(text, win) { token++; MSF.stop(); phase = 'over'; over = text; winner = win; render(); save(); }
+
+// ---------- the clocks ----------
+// The side to move's clock runs while the match plays and Match is on screen, once each side has moved.
+const loneKing = c => g.board().flat().filter(p => p && p.color === c).length === 1;
+let stamp = performance.now();
+function tick() {
+  const now = performance.now(), dt = now - stamp; stamp = now;
+  if (!timed || phase !== 'run' || over || !shown || hist.length < 2) return;
+  const c = g.turn(); clk[c] -= dt;
+  if (clk[c] > 0) return;
+  clk[c] = 0;
+  if (loneKing(other(c))) finish(`${tag(c)} ran out of time, but ${tag(other(c))} had nothing left to win with. A draw.`);
+  else finish(`${tag(c)} ran out of time. ${tag(other(c))} wins.`, other(c));
+}
+const fmt = ms => { const s = Math.max(0, ms) / 1000; return s < 10 ? s.toFixed(1) : `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`; };
+function clocks() {
+  for (const [el, c] of [[$('mTop'), flip ? 'w' : 'b'], [$('mBot'), flip ? 'b' : 'w']]) {
+    const ck = el.querySelector('.clock');
+    ck.hidden = !timed; ck.textContent = fmt(clk[c]); ck.setAttribute('aria-label', `${COL[c]}'s clock`);
+    ck.classList.toggle('on', !over && phase === 'run' && g.turn() === c); ck.classList.toggle('low', timed && clk[c] < 20000);
+  }
+}
+setInterval(() => { tick(); if (g && timed && phase === 'run' && !over) clocks(); }, 100);
 
 // ---------- Stockfish's score for every position, one after another ----------
 async function evalNext() {
@@ -182,11 +197,15 @@ function render() {
   for (const [el, c] of [[$('mTop'), flip ? 'w' : 'b'], [$('mBot'), flip ? 'b' : 'w']]) {
     const s = S[c], av = el.querySelector('.av'), [b, sub, st] = el.querySelectorAll('.who > *'), turn = !over && g.turn() === c;
     av.className = 'av ' + s.tone; av.textContent = s.mono; b.textContent = s.name; sub.textContent = `${s.sub} · ${COL[c]}`;
-    st.textContent = over ? (winner ? (winner === c ? 'Won' : 'Lost') : 'Draw') : turn && phase === 'run' ? (s.kind === 'you' ? 'Your move' : 'Thinking') : turn && phase === 'pause' ? 'Paused' : '';
-    el.classList.toggle('thinks', turn && phase === 'run' && s.kind !== 'you');
+    st.textContent = over ? (winner ? (winner === c ? 'Won' : 'Lost') : 'Draw') : turn && phase === 'run' ? 'Thinking' : turn && phase === 'pause' ? 'Paused' : '';
+    el.classList.toggle('thinks', turn && phase === 'run');
   }
   $('mGo').textContent = { ready: 'Start', run: 'Pause', pause: 'Resume', over: 'Rematch' }[phase];
-  for (const id of ['mW', 'mB', 'mSwap']) $(id).disabled = phase === 'run' || phase === 'pause';
+  const busy = phase === 'run' || phase === 'pause'; // the players and the clock stay as they are until the game ends
+  for (const id of ['mW', 'mB', 'mSwap']) $(id).disabled = busy;
+  for (const el of document.querySelectorAll('input[name=mtime]')) { el.disabled = busy; el.checked = el.value === time; }
+  for (const el of document.querySelectorAll('input[name=mfid]')) el.checked = el.value === fid;
+  clocks();
   $('mW').value = S.w.v; $('mB').value = S.b.v;
   $('mStudy').disabled = $('mPgn').disabled = !hist.length; $('mLive').hidden = view === null;
   $('mStatus').textContent = msg || status();
@@ -195,10 +214,9 @@ function render() {
 function status() {
   if (over) return over;
   const c = g.turn(), s = S[c];
-  if (phase === 'ready') return S.w.kind === 'you' && S.b.kind === 'you' ? 'Two people, one board: press Start, then White moves first.' : 'Pick the two sides, then press Start.';
+  if (phase === 'ready') return 'Pick the two players and a clock, then press Start.';
   if (phase === 'pause') return 'Paused. Press Resume to carry on.';
-  if (s.kind === 'you') return `${tag(c)} to move: play it on the board.`;
-  if (s.kind !== 'uci' && !maia.ready) return maia.failed ? "Maia-3 couldn't load. Reload the page to try again." : 'Loading Maia-3…';
+  if (!maia.ready) return maia.failed ? "Maia-3 couldn't load. Reload the page to try again." : 'Loading Maia-3…';
   return `${tag(c)} is thinking…`;
 }
 // The opening's name at the move shown, the line that reached it, and how long the players followed their own games.
@@ -302,13 +320,18 @@ function hover(e) {
 
 // ---------- saving, copying ----------
 function save() {
-  const s = { w: S.w.v, b: S.b.v, speed, flip, moves: ucis(), recs, evals: evals.map(v => v ?? null), over, winner: winner || null, phase: phase === 'run' ? 'pause' : phase };
+  const s = { w: S.w.v, b: S.b.v, time, fid, clk, flip, moves: ucis(), recs, evals: evals.map(v => v ?? null), over, winner: winner || null, phase: phase === 'run' ? 'pause' : phase };
   try { localStorage.setItem(KEY, JSON.stringify(s)); } catch {}
 }
 function restore() {
   let d = null; try { d = JSON.parse(localStorage.getItem(KEY)); } catch {}
   if (!d) return;
-  S = { w: side(d.w), b: side(d.b) }; speed = BUDGET[d.speed] ? d.speed : 'normal'; flip = !!d.flip;
+  flip = !!d.flip; fid = FID_HINT[d.fid] ? d.fid : 'life';
+  if (TIMES.some(t => t[0] === d.time)) time = d.time; else if (d.moves?.length) time = 'No clock'; // saved before Match had clocks
+  setClocks();
+  if (!valid(d.w) || !valid(d.b)) return; // a match from before Match was for famous players only: start afresh
+  S = { w: side(d.w), b: side(d.b) };
+  if (timed && d.clk && d.clk.w >= 0 && d.clk.b >= 0) clk = { w: d.clk.w, b: d.clk.b };
   try {
     for (const u of d.moves || []) { hist.push(g.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] })); fens.push(g.fen()); }
     recs = (d.recs || []).slice(0, hist.length); evals = (d.evals || []).slice(0, fens.length).map(v => v ?? undefined);
@@ -316,18 +339,20 @@ function restore() {
     phase = over ? 'over' : hist.length ? 'pause' : 'ready';
   } catch { fresh(); phase = 'ready'; }
 }
-const nameIn = s => s.kind === 'gm' ? `${s.name} style (Chess Ai0, ${s.elo})` : s.kind === 'uci' ? (playsAt(s.eng, s.elo) === 9999 ? s.name : `${s.name} (strength ${s.elo})`) : s.kind === 'maia' ? `Maia-3 (${s.elo})` : 'You';
+const nameIn = s => `${s.name} style (Chess Ai0, ${s.elo})`;
 
 // ---------- the controls ----------
 export function initMatch(o) {
   copy = o.copy; analyse = o.analyse;
   $('mW').innerHTML = $('mB').innerHTML = options();
-  $('mSpeed').innerHTML = [['slow', 'Slow'], ['normal', 'Normal'], ['fast', 'Fast']].map(([v, t]) => `<label><input type="radio" name="mspeed" value="${v}" id="mspeed-${v}"><span>${t}</span></label>`).join('');
+  const chip = (name, v, t, tip = '') => `<label${tip ? ` title="${tip}"` : ''}><input type="radio" name="${name}" value="${v}" id="${name}-${v.replace(/\W/g, '')}"><span>${t}</span></label>`;
+  $('mTime').innerHTML = TIMES.map(([v]) => chip('mtime', v, v)).join('');
+  $('mFid').innerHTML = FIDS.map(([v, t]) => chip('mfid', v, t, FID_HINT[v])).join('');
   fresh(); restore();
-  $('mspeed-' + speed).checked = true;
   const newPair = () => { if (phase === 'over') { fresh(); phase = 'ready'; board.draw(); } render(); save(); };
   $('match').addEventListener('change', ({ target: t }) => {
-    if (t.name === 'mspeed') { speed = t.value; save(); }
+    if (t.name === 'mtime') { time = t.value; if (phase === 'ready') setClocks(); newPair(); }
+    else if (t.name === 'mfid') { fid = t.value; save(); }
     else if (t.id === 'mW' || t.id === 'mB') { S[t.id === 'mW' ? 'w' : 'b'] = side(t.value); newPair(); }
   });
   $('mSwap').onclick = () => { [S.w, S.b] = [S.b, S.w]; newPair(); };
@@ -345,6 +370,7 @@ export function initMatch(o) {
   $('mPgn').onclick = async () => {
     g.setHeader('Event', 'Chess Ai0 match'); g.setHeader('Site', 'Chess Ai0'); g.setHeader('White', nameIn(S.w)); g.setHeader('Black', nameIn(S.b));
     g.setHeader('Result', !over ? '*' : !winner ? '1/2-1/2' : winner === 'w' ? '1-0' : '0-1');
+    g.setHeader('TimeControl', timed ? `${tc()[1]}+${tc()[2]}` : '-');
     const o = openingOf(fens); if (o) { g.setHeader('ECO', o.eco); g.setHeader('Opening', o.name); }
     const b = $('mPgn'); b.textContent = await copy(g.pgn()) ? 'Copied' : 'Copy blocked'; setTimeout(() => b.textContent = 'Copy PGN', 1600);
   };

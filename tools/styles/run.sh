@@ -14,14 +14,15 @@ grep -v '^#' players.tsv | while IFS=$'\t' read -r key file pattern label; do
   [ -n "$key" ] && printf '%s\0%s\0%s\0' "$key" "pgn/$file" "$pattern"
 done | xargs -0 -n 3 -P "$JOBS" "$PY" extract.py
 keys=$(grep -v '^#' players.tsv | cut -f1 | grep .)
-printf '%s\n' $keys | xargs -P "$JOBS" -I{} bash -c 'js features.mjs {}'
-printf '%s\n' $keys | xargs -P "$JOBS" -I{} bash -c 'js book.mjs {}'
+printf '%s\n' $keys | xargs -P "$JOBS" -I{} bash -c 'js features.mjs {} "$PWD/data/"'
+printf '%s\n' $keys | xargs -P "$JOBS" -I{} bash -c 'js book.mjs {} "$PWD/data/"'
 printf '%s\n' $keys | xargs -P "$JOBS" -I{} "$PY" fit.py one {}
 "$PY" fit.py base
 printf '%s\n' $keys | xargs -P "$JOBS" -I{} "$PY" fit.py two {}
 printf '%s\n' $keys | xargs -P "$JOBS" -I{} "$PY" fit.py three {}
+printf '%s\n' $keys | xargs -P "$JOBS" -I{} "$PY" fit.py adjust {}
 "$PY" fit.py basep
 printf '%s\n' $keys | xargs -P "$JOBS" -I{} "$PY" fit.py held {}
-js config.mjs
+js config.mjs "$PWD/data/"
 "$PY" fit.py combine data/build.json
 echo "Done. Now change VERSION in HumanChess/web/sw.js, and add any new book files to its FILES list."
