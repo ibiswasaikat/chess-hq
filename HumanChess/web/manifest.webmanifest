@@ -1,13 +1,13 @@
 {
- "name": "Human Chess",
- "short_name": "Human Chess",
- "description": "Chess against an opponent that plays like a person.",
+ "name": "Chess Ai0 (All in 0ne)",
+ "short_name": "Chess Ai0",
+ "description": "Chess all in one: famous players' styles, Maia-3 and Stockfish, on your own device.",
  "id": "./",
  "start_url": "./index.html",
  "scope": "./",
  "display": "standalone",
- "background_color": "#f7c548",
- "theme_color": "#f7c548",
+ "background_color": "#0b0d12",
+ "theme_color": "#0b0d12",
  "categories": [
   "games"
  ],

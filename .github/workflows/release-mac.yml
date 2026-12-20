@@ -1,4 +1,4 @@
-# When a release is published, builds the Mac app and attaches Human-Chess-mac.zip to it.
+# When a release is published, builds the Mac app and attaches Chess-Ai0-mac.zip to it.
 name: Build the Mac app
 on:
   release:
@@ -16,12 +16,12 @@ jobs:
       - run: bash release-mac.sh
       - name: Attach to the release
         if: github.event_name == 'release'
-        run: gh release upload "${{ github.event.release.tag_name }}" dist/Human-Chess-mac.zip --clobber
+        run: gh release upload "${{ github.event.release.tag_name }}" dist/Chess-Ai0-mac.zip --clobber
         env:
           GH_TOKEN: ${{ github.token }}
       - name: Keep the build (manual runs)
         if: github.event_name != 'release'
         uses: actions/upload-artifact@v4
         with:
-          name: Human-Chess-mac
-          path: dist/Human-Chess-mac.zip
+          name: Chess-Ai0-mac
+          path: dist/Chess-Ai0-mac.zip

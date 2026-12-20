@@ -1,0 +1,77 @@
+CHESS AI0 ON YOUR MAC
+=====================
+
+Needs macOS 13.3 or later. No Xcode needed, only Apple's free Command Line Tools.
+
+
+1. BUILD AND INSTALL (first time, or after changing any code)
+-------------------------------------------------------------
+Open Terminal and run:
+
+    cd ~/Repos/chess-hq
+    bash build-mac.sh
+
+This builds the app, installs it as:
+
+    ~/Applications/Chess Ai0.app
+
+and opens it. It takes about a minute.
+
+If it says it is installing Apple's Command Line Tools, finish that
+installer, then run "bash build-mac.sh" again.
+
+
+2. OPEN IT (any time after that)
+--------------------------------
+From Terminal:
+
+    open ~/Applications/"Chess Ai0.app"
+
+Or without Terminal: Finder > Go > Home > Applications > Chess Ai0.
+Tip: once it is open, right-click its Dock icon > Options > Keep in Dock.
+
+
+3. KEYBOARD SHORTCUTS
+---------------------
+    Cmd + N    New game
+    Cmd + Z    Take back a move
+    Cmd + F    Flip the board
+    Cmd + Q    Quit
+
+Your game is saved after every move, so quitting and reopening carries on
+where you left off.
+
+
+4. UPDATE IT
+------------
+After pulling or making changes in chess-hq, run the build again:
+
+    cd ~/Repos/chess-hq
+    git pull
+    bash build-mac.sh
+
+It replaces the installed app with the new version.
+
+
+5. REMOVE IT
+------------
+    rm -rf ~/Applications/"Chess Ai0.app"
+
+The app used to be called Human Chess. If ~/Applications still has
+"Human Chess.app", you can delete it: Chess Ai0 replaces it and keeps
+your saved game.
+
+
+TROUBLESHOOTING
+---------------
+- "command not found: swiftc" or a build error about tools:
+      xcode-select --install
+  then run "bash build-mac.sh" again.
+
+- The window opens but the board never loads ("Couldn't load"):
+  quit with Cmd + Q and open it again. If it keeps happening, rebuild
+  with "bash build-mac.sh".
+
+- macOS says it can't verify the app: this only happens with a copy
+  downloaded from the internet, not one you built yourself. Go to
+  System Settings > Privacy & Security and click "Open Anyway".

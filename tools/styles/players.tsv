@@ -1,0 +1,25 @@
+# key	games file in pgn/	name pattern (White or Black header)	label in the app
+magnus	Carlsen.pgn	^Carlsen\b	Magnus
+vishy	Anand.pgn	^Anand\b	Vishy
+tal	Tal.pgn	^Tal\b	Tal
+kasparov	Kasparov.pgn	^Kasparov,?\s*G	Kasparov
+fischer	Fischer.pgn	^Fischer\b	Fischer
+karpov	Karpov.pgn	^Karpov\b	Karpov
+petrosian	Petrosian.pgn	^Petrosian,?\s*T	Petrosian
+capablanca	Capablanca.pgn	^Capablanca\b	Capablanca
+morphy	Morphy.pgn	^Morphy\b	Morphy
+nakamura	Nakamura.pgn	^Nakamura\b	Nakamura
+polgar	PolgarJ.pgn	^Polgar,?\s*J	Polgár
+alekhine	Alekhine.pgn	^Alekhin	Alekhine
+kramnik	Kramnik.pgn	^Kramnik\b	Kramnik
+aronian	Aronian.pgn	^Aronian\b	Levon
+caruana	Caruana.pgn	^Caruana\b	Caruana
+ding	Ding.pgn	^Ding,?\s*L	Ding
+nepo	Nepomniachtchi.pgn	^Nepomniachtchi\b	Nepo
+hou	Hou.pgn	^Hou\b	Hou Yifan
+vidit	Vidit.pgn	Gujr?a?thi	Vidit
+firouzja	Firouzja.pgn	^Firouzja\b	Alireza
+arjun	Erigaisi.pgn	^Erigaisi\b	Arjun
+pragg	Praggnanandhaa.pgn	^Praggnanandhaa\b	Pragg
+gukesh	Gukesh.pgn	^Gukesh\b	Gukesh
+sindarov	Sindarov.pgn	^Sindarov\b	Sindarov

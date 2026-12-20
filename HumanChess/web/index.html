@@ -1,184 +1,574 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Human Chess</title>
-<meta name="claude:search" content="A playable chess game against an opponent that moves like a real person at a chosen rating from 600 to 2600, or in the style of one of twelve famous players such as Carlsen, Anand or Tal. Tap or drag pieces on a blue board; a drawn opponent in a red sweater looks at the moves it is weighing. Has clocks, takebacks, draw offers, resigning and PGN copy. Also called a human-like chess engine or chess bot.">
+<title>Chess Ai0</title>
+<meta name="description" content="Chess Ai0, all in one: play famous players' styles, Maia-3, Stockfish, Patricia, Rodent or Lozza, right on your device.">
 <link rel="stylesheet" href="fonts.css">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="Human Chess">
-<meta name="theme-color" content="#f7c548" media="(prefers-color-scheme:light)"><meta name="theme-color" content="#241a3f" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-title" content="Chess Ai0">
+<meta name="theme-color" content="#0b0d12">
 <link rel="stylesheet" href="pieces.css">
 <style>
-/* Idea: someone sits across the table from you. Saffron room, cobalt board, red sweater. */
-:root{color-scheme:light dark;--bg:light-dark(#f7c548,#241a3f);--ink:light-dark(#1d1533,#fdf1cf);--soft:light-dark(#4d3f3a,#cfc2dc);
---panel:light-dark(#fff8e4,#33265a);--line:light-dark(#1d153326,#fdf1cf2b);--lite:#e9effc;--dark:#5579e0;--red:#d62f3a;--mark:#ffd23f}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+/* Chess Ai0: a near-black room, a cool slate board and one violet-to-cyan accent. */
+:root{color-scheme:dark;--bg:#0b0d12;--panel:#131720;--raise:#1b202b;--well:#0e1118;--line:#ffffff14;--line2:#ffffff26;
+--ink:#eef1f6;--soft:#99a2b4;--a1:#8b5cf6;--a2:#22d3ee;--grad:linear-gradient(135deg,#8b5cf6,#22d3ee);
+--lite:#cdd5df;--dark:#7b889b;--red:#f05252}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Gabarito,"Trebuchet MS",system-ui,sans-serif;overflow-x:clip}
-h1,h2,p{margin:0}h2{font-size:24px;line-height:1.1;font-weight:700}
+[hidden]{display:none!important}
+html{background:var(--bg);-webkit-text-size-adjust:100%}
+body{margin:0;min-height:100vh;color:var(--ink);font:16px/1.5 Gabarito,"Trebuchet MS",system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent;padding-top:env(safe-area-inset-top);
+background:radial-gradient(1000px 520px at 8% -14%,#8b5cf624,transparent 70%) no-repeat,radial-gradient(900px 520px at 104% -6%,#22d3ee17,transparent 70%) no-repeat,var(--bg)}
+h1,h2,p{margin:0}
 button{font:inherit;font-weight:500;line-height:1.1;color:inherit;cursor:pointer;touch-action:manipulation}
-.b{min-height:44px;padding:0 14px;border-radius:12px;border:2px solid var(--ink);background:none}
-.b:hover{background:var(--line)}.b:disabled{opacity:.4;cursor:default}
-.b.go{background:var(--red);border-color:var(--red);color:#fff}.b.go:hover{background:#b92330}
-:focus-visible{outline:3px solid var(--red);outline-offset:2px}
-html{background:var(--bg);-webkit-text-size-adjust:100%}body{-webkit-tap-highlight-color:transparent;padding-top:env(safe-area-inset-top)}
-main{padding-left:max(12px,env(safe-area-inset-left))!important;padding-right:max(12px,env(safe-area-inset-right))!important}.foot{padding-bottom:calc(40px + env(safe-area-inset-bottom))!important}
+.b{min-height:44px;padding:0 14px;border-radius:12px;border:1px solid var(--line2);background:var(--panel);transition:background .15s,transform .1s}
+.b:hover{background:var(--raise)}.b:active{transform:scale(.97)}.b:disabled{opacity:.4;cursor:default;transform:none}
+.b.go{border-color:transparent;background:var(--grad);color:#0b0d12;font-weight:700}.b.go:hover{filter:brightness(1.1)}
+:focus-visible{outline:2px solid var(--a2);outline-offset:2px}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
-</style></head><body>
-<style>
+
+/* header */
+.top{max-width:1060px;margin:auto;display:flex;align-items:center;gap:12px;padding:16px max(12px,env(safe-area-inset-right)) 0 max(12px,env(safe-area-inset-left))}
+.logo{flex:none;width:42px;height:42px;border-radius:12px;box-shadow:0 0 0 1px var(--line2),0 8px 24px -6px #8b5cf680}
+h1{font-size:21px;line-height:1;font-weight:700;letter-spacing:-.01em}
+h1 em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+h1 small{display:block;margin-top:5px;font-size:11px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--soft)}
+
+/* home */
+.brand{display:flex;align-items:center;gap:12px;color:inherit;text-decoration:none;border-radius:14px}
+main.home{display:block}
+.hero{display:grid;justify-items:center;text-align:center;padding:40px 8px 6px}
+.hero .mark{width:92px;height:92px;border-radius:26px;box-shadow:0 0 0 1px var(--line2),0 22px 70px -14px #8b5cf6b0}
+.kicker{margin-top:20px;font-size:12px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--soft)}
+.lead{margin-top:10px;max-width:20ch;font-size:clamp(30px,5.4vw,50px);line-height:1.06;font-weight:700;letter-spacing:-.02em}
+.lead em{font-style:normal;background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.hero .sub{margin-top:16px;max-width:54ch;font-size:17px;color:var(--soft)}
+.doors{display:grid;gap:14px;margin-top:36px}
+@media(min-width:760px){.doors{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.door{position:relative;display:flex;flex-direction:column;gap:8px;padding:20px;border-radius:22px;background:var(--panel);border:1px solid var(--line);transition:border-color .15s,background .15s,transform .15s}
+.door:hover{border-color:var(--line2);background:var(--raise);transform:translateY(-2px)}
+.door .ic{display:grid;place-items:center;width:50px;height:50px;border-radius:15px;background:var(--grad);color:#0b0d12;box-shadow:0 10px 26px -10px #8b5cf6}
+.door .ic svg{width:27px;height:27px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.door h3{margin:6px 0 0;font-size:23px;line-height:1.15}
+.door p{color:var(--soft);font-size:15px;line-height:1.4}
+.door .now{padding-top:4px;color:var(--ink);font-size:14px}.door .now:empty{display:none}
+.door .row{margin-top:auto;padding-top:6px}.door .row .b{flex:1}
+.door .open{transform:none!important}.door .open::after{content:"";position:absolute;inset:0;border-radius:22px}
+.door .alt{position:relative;z-index:1}
+.cast{margin-top:44px}.cast h3{margin:0;font-size:21px}.cast .hint{margin-top:2px}
+/* player training */
+.train{margin-top:14px;padding:20px;border-radius:22px;background:var(--panel);border:1px solid var(--line)}
+.train .th{display:flex;align-items:center;gap:12px}.train h3{margin:0;font-size:21px}
+.train .ic{display:grid;place-items:center;flex:none;width:42px;height:42px;border-radius:13px;background:var(--grad);color:#0b0d12}
+.train .ic svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.train>p,.train .off{margin-top:8px;color:var(--soft);font-size:15px;max-width:72ch}.train code{font-size:14px;color:var(--ink);background:var(--well);border:1px solid var(--line);border-radius:6px;padding:1px 6px;white-space:nowrap}
+.tstat{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-top:14px}
+.tstat div{padding:10px 12px;border-radius:14px;background:var(--well);border:1px solid var(--line)}.tstat b{display:block;font-size:19px;font-variant-numeric:tabular-nums}.tstat span{font-size:13px;color:var(--soft)}
+.train .row{margin-top:14px;flex-wrap:wrap}
+.tprog{margin-top:12px}.tprog i{display:block;height:8px;border-radius:5px;background:var(--well);overflow:hidden}.tprog i b{display:block;height:100%;width:0;background:var(--grad);border-radius:5px;transition:width .4s}
+.tprog p{margin-top:6px;font-size:14px}.tprog .log{color:var(--soft);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.tprog.bad p{color:#fca5a5}
+.train details{margin-top:14px}.train summary{cursor:pointer;color:var(--soft);font-size:14px}
+.tw{overflow-x:auto;margin-top:8px}.train table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+.train th,.train td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}.train thead th{color:var(--soft);font-weight:500;font-size:13px}
+.train td small{color:var(--soft);font-size:12px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.chip{display:flex;align-items:center;gap:9px;min-height:48px;padding:6px 13px 6px 6px;border-radius:14px;border:1px solid var(--line);background:var(--panel);text-align:left;transition:border-color .15s,background .15s}
+.chip:hover{border-color:var(--c);background:var(--raise)}
+.chip .av{width:34px;height:34px;border-radius:10px;font-size:12px}
+.chip b{display:block;font-size:15px;line-height:1.15}.chip small{display:block;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+
+/* the table */
 main{max-width:1060px;margin:auto;padding:0 12px 40px;display:grid;grid-template-columns:minmax(0,1fr);gap:0 32px}
-.table{width:100%;max-width:600px;margin:auto}
-.across{display:grid;grid-template-columns:minmax(0,1fr) 148px minmax(0,1fr);align-items:end;height:132px}
-.across svg{display:block;width:148px;height:132px}
-.who{align-self:center;line-height:1.2}.who b{display:block;font-size:19px}.who span{display:block;font-size:14px;color:var(--soft)}.who span:empty{display:none}
-.clock{justify-self:end;font:700 26px/1 Gabarito,sans-serif;font-variant-numeric:tabular-nums;padding:10px 12px;border-radius:12px;background:var(--panel);color:var(--soft)}
-.across .clock{margin-bottom:12px}
-.clock.on{background:var(--ink);color:var(--bg)}.clock.low{background:var(--red);color:#fff}.clock[hidden]{display:none}
-.board{position:relative;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border-radius:6px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;box-shadow:0 0 0 5px #1d1533}
+main{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right))}
+.table{width:100%;max-width:600px;margin:0 auto;align-self:start}
+.strip{display:flex;align-items:center;gap:12px;min-height:76px;padding:12px 0}
+.who{flex:1;line-height:1.3}.who b{display:block;font-size:19px}.who span{display:block;font-size:14px;color:var(--soft)}.who span:empty{display:none}.who span span{display:inline}
+#say{flex:1;font-size:17px;line-height:1.3}
+.av{flex:none;display:grid;place-items:center;width:46px;height:46px;border-radius:14px;font-weight:700;font-size:15px;letter-spacing:.02em;color:#0b0d12;
+background:var(--c,#99a2b4);background-image:linear-gradient(135deg,#ffffff40,#ffffff00 62%)}
+.av.you{--c:#262c39;color:var(--soft);font-size:13px;font-weight:500}
+.e-stockfish{--c:#38bdf8}.e-patricia{--c:#fb923c}.e-rodent{--c:#a3e635}.e-lozza{--c:#cbd5e1}.e-maia{--c:#f472b6} /* the styles' colours (.g-*) come from players.js */
+.clock{flex:none;min-width:86px;text-align:center;font:700 24px/1 Gabarito,sans-serif;font-variant-numeric:tabular-nums;padding:11px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line);color:var(--soft)}
+.clock.on{background:var(--ink);border-color:var(--ink);color:var(--bg)}.clock.low{background:var(--red);border-color:var(--red);color:#fff}
+.thinks #mood::before,.thinks .st::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--a2);margin-right:7px;vertical-align:1px;animation:pulse 1s ease-in-out infinite alternate}
+@keyframes pulse{from{opacity:.25}to{opacity:1}}
+
+.board{position:relative;aspect-ratio:1;display:grid;grid-template-columns:repeat(8,1fr);grid-template-rows:repeat(8,1fr);border-radius:12px;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;
+box-shadow:0 0 0 1px var(--line2),0 28px 60px -24px #000,0 0 90px -30px #8b5cf670}
 .sq{border:0;padding:0;margin:0;position:relative;background:var(--lite);border-radius:0}.sq.d{background:var(--dark)}
 .sq:focus-visible{outline-offset:-4px;z-index:1}
-.sq i{position:absolute;font:500 11px/1 Gabarito,sans-serif;color:#2d4796;pointer-events:none}.sq.d i{color:#f3f6ff}
+.sq i{position:absolute;font:500 11px/1 Gabarito,sans-serif;color:#4b5567;pointer-events:none}.sq.d i{color:#eef2f7}
 .sq .r{left:3px;top:3px}.sq .f{right:3px;bottom:3px}
-.sq.last{background:#ffe07a}.sq.d.last{background:#e6b93a}.sq.sel{background:var(--mark)!important;box-shadow:inset 0 0 0 4px #1d1533}
-.sq.to::after{content:"";position:absolute;inset:35%;border-radius:50%;background:#1d153388}
-.sq.to.x::after{inset:5%;background:none;border:5px solid #1d153388}
-.sq.chk{background:#f0707a!important}
+.sq.last::before,.sq.sel::before{content:"";position:absolute;inset:0;background:#8b5cf661}
+.sq.sel::before{background:#22d3ee66;box-shadow:inset 0 0 0 3px #22d3ee}
+.sq.to::after{content:"";position:absolute;inset:36%;border-radius:50%;background:#0b0d1259}
+.sq.to.x::after{inset:5%;background:none;border:5px solid #0b0d1259}
+.sq.chk{background-image:radial-gradient(circle,#ff5b5b 0,#f05252b0 42%,#f0525200 72%)}
+.arrows{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:2}
 .pc{position:absolute;left:0;top:0;width:12.5%;height:12.5%;background-size:100%;pointer-events:none;transition:transform .18s ease-out;will-change:transform}
 .pc.drag{transition:none;z-index:3;filter:drop-shadow(0 5px 4px #0006)}
-.near{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 0 10px;min-height:70px}
-#say{font-size:17px;line-height:1.3}
-.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.acts .b{padding:0 4px;font-size:15px}
-.promo{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#1d1533a8}.promo[hidden]{display:none}
-.promo div{display:flex;gap:6px;padding:10px;border-radius:14px;background:var(--lite)}
-.promo button{position:relative;width:62px;height:62px;border:0;border-radius:10px;background:#c9d6f7}
+.promo{position:absolute;inset:0;z-index:5;display:grid;place-items:center;background:#000000a8}
+.promo div{display:flex;gap:6px;padding:10px;border-radius:14px;background:var(--panel)}
+.promo button{position:relative;width:62px;height:62px;border:0;border-radius:10px;background:var(--lite)}
 .promo .pc{width:100%;height:100%}
-#lid{transform-box:fill-box}.blink #lids{opacity:1}#lids{opacity:0}
-#pup{transition:transform .16s ease-out}#brL,#brR,#head,#fist{transition:transform .35s ease-out}
-#fist{transform:translateY(70px)}.thinks #fist{transform:none}.thinks #head{transform:translateY(4px) rotate(-2.5deg)}#head{transform-origin:120px 130px}
-</style>
-<main>
+.acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.acts .b{padding:0 4px;font-size:15px}
+
+/* side panel */
+.side{padding-top:22px;display:grid;gap:14px;align-content:start}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px 18px}
+.box h2{font-size:12px;line-height:1.2;letter-spacing:.12em;text-transform:uppercase;color:var(--soft);font-weight:600;margin-bottom:10px}
+#why,#mWhy{color:var(--soft);font-size:15px}
+#think,#mThink{display:grid;gap:8px;margin-top:10px}#think:empty,#mThink:empty{display:none}
+.mv{display:grid;grid-template-columns:62px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:16px}
+.mv span{height:18px;border-radius:6px;background:var(--well);overflow:hidden}.mv span i{display:block;height:100%;background:#394151;border-radius:6px}
+.mv.me{font-weight:700}.mv.me span i{background:var(--grad)}.mv em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
+.mv.e{grid-template-columns:62px minmax(0,1fr) 44px 52px}.mv small{font-size:13px;font-weight:400;color:var(--soft);text-align:right;font-variant-numeric:tabular-nums}
+.ln{display:grid;grid-template-columns:56px 58px minmax(0,1fr);gap:10px;align-items:baseline;font-size:16px}
+.ln em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}.ln small{font-size:14px;color:var(--soft);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln.me{font-weight:700}.ln.me b{color:var(--a2)}
+.note{font-size:13px;color:var(--soft)}
+#moves{display:flex;flex-wrap:wrap;gap:2px 10px;max-height:150px;overflow-y:auto;font-variant-numeric:tabular-nums}#moves b{color:var(--soft);font-weight:400}
+.row{display:flex;gap:8px;margin-top:12px}
+.card{font-size:15px;line-height:1.4}.card .pf{color:var(--soft);font-size:14px}.card .pt{font-weight:600;margin-top:6px}
+.meter{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;margin-top:12px;font-size:12px;color:var(--soft)}
+.meter i{position:relative;height:8px;border-radius:99px;background:linear-gradient(90deg,var(--grinder),var(--chameleon),var(--daredevil))}
+.meter b{position:absolute;top:50%;width:14px;height:14px;margin:-7px 0 0 -7px;border-radius:50%;background:var(--ink);box-shadow:0 0 0 3px var(--bg)}
+.card ul{margin:6px 0 0;padding-left:18px}.card li{margin-top:3px}.card .pl{color:var(--soft);font-size:13px;margin-top:12px}.card .pl+ul{color:var(--soft)}
+@media(min-width:900px){main{grid-template-columns:minmax(0,600px) minmax(0,1fr)}.side{padding-top:76px}.table{max-width:min(600px,max(340px,calc(100svh - 330px)))}}
+.foot{padding:26px 16px calc(40px + env(safe-area-inset-bottom));max-width:1068px;margin:auto;font-size:13px;color:var(--soft);opacity:.8}.foot a{color:inherit}.foot p{max-width:85ch}
+
+/* sections */
+.tabs{margin-left:auto;display:flex;gap:4px;padding:4px;border-radius:14px;background:var(--well);border:1px solid var(--line)}
+.tabs button{min-height:38px;padding:0 16px;border:0;border-radius:10px;background:none;color:var(--soft);font-weight:600}
+.tabs button:hover{color:var(--ink)}
+.tabs button[aria-selected=true]{background:var(--raise);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2),0 6px 16px -8px #000}
+
+/* analysis */
+.bw{display:grid;grid-template-columns:12px minmax(0,1fr);gap:8px}
+.bar{position:relative;border-radius:8px;overflow:hidden;background:#262c39;box-shadow:0 0 0 1px var(--line2)}
+.bar i{position:absolute;left:0;right:0;bottom:0;height:50%;background:#e8ecf2;transition:height .35s ease-out}
+.bar.flip i{top:0;bottom:auto}
+.nav{grid-template-columns:repeat(5,minmax(0,1fr))}
+.nav svg{display:block;width:22px;height:22px;margin:auto;fill:currentColor;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nav #aFlip svg{fill:none}
+.box .segs{margin-top:2px}.segs.three,.segs.six{grid-template-columns:repeat(3,minmax(0,1fr))}.segs.three span,.segs.four span,.segs.six span{min-height:52px;padding:0 4px;text-align:center}.segs.three b,.segs.four b,.segs.six b{font-size:15px}
+.aopt{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:14px}.aopt input[type=range]{flex:1 1 180px;height:36px}
+.ol{font-size:14px;color:var(--soft)}.ol output{color:var(--ink);font-weight:700;font-variant-numeric:tabular-nums;margin-left:4px}
+.opts.mini{margin:0;flex-wrap:nowrap}.opts.mini label{flex:none}.opts.mini span{min-height:36px;min-width:40px;padding:0 10px}
+select{font:inherit;font-size:15px;color:var(--ink);background:var(--well);border:1px solid var(--line2);border-radius:10px;min-height:40px;padding:0 8px;max-width:100%}
+.tick{display:flex;align-items:center;gap:6px;font-size:14px;color:var(--soft);cursor:pointer}.tick input{width:18px;height:18px;accent-color:var(--a1);margin:0}
+.status{margin-top:14px;font-size:13px;color:var(--soft);font-variant-numeric:tabular-nums}
+#aOut{display:grid;gap:6px;margin-top:8px}
+.al{display:grid;grid-template-columns:56px minmax(0,1fr);gap:10px;align-items:baseline}
+.al em{font-style:normal;font-weight:700;text-align:right;font-variant-numeric:tabular-nums}
+.pv{font-size:15px;line-height:1.55}.pv b{color:var(--soft);font-weight:400;margin-left:2px}
+.pv button,.book button{border:0;background:none;padding:0 3px;margin:0;border-radius:5px;color:var(--ink);font-size:inherit;line-height:inherit}
+.pv button:hover,.book button:hover{background:var(--raise)}.pv button:first-of-type{font-weight:700;color:var(--a2)}
+.pick{border:0;background:none;padding:3px 6px;margin:0 -6px;border-radius:8px;text-align:left;color:inherit;width:calc(100% + 12px)}.pick:hover{background:var(--raise)}
+.book{font-size:14px;color:var(--soft)}.book button{color:var(--ink);font-weight:700}
+.why{font-size:14px;color:var(--soft);line-height:1.4}.why b{color:var(--ink)}
+.wdl{display:flex;height:10px;border-radius:99px;overflow:hidden;margin-top:8px;box-shadow:0 0 0 1px var(--line2)}
+.wdl i:nth-child(1){background:#e8ecf2}.wdl i:nth-child(2){background:#7b889b}.wdl i:nth-child(3){background:#262c39}
+.tree{position:relative;max-height:260px;overflow-y:auto;line-height:1.9;font-variant-numeric:tabular-nums}.tree b{color:var(--soft);font-weight:400;font-size:14px;margin-left:4px}
+.tm{border:0;background:none;padding:1px 5px;margin:0;border-radius:6px;color:var(--ink);font-size:15px;line-height:1.4}.tm:hover{background:var(--raise)}.tm.on{background:var(--a1);color:#fff}
+.var{color:var(--soft)}.var .tm{color:var(--soft)}.var .tm.on{color:#fff}
+.row.wrap{flex-wrap:wrap}.row.wrap .b{flex:1 1 auto}
+dialog.small{width:min(560px,calc(100vw - 24px))}.pad{padding:16px 22px 0}
+textarea{width:100%;font:15px/1.4 ui-monospace,Menlo,monospace;color:var(--ink);background:var(--well);border:1px solid var(--line2);border-radius:12px;padding:10px 12px;resize:vertical}
+.err{color:#fca5a5;min-height:1.35em;margin-top:6px}
+
+/* match */
+.vs{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px 12px;align-items:center}.vs select{width:100%}
+#mSwap{grid-column:3;grid-row:1/span 2;align-self:stretch;width:44px;padding:0}
+#mSwap svg{display:block;width:22px;height:22px;margin:auto;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+#mWhen{margin-bottom:4px}#mWhen:empty,#mBook:empty{display:none}
+.op{font-size:17px;font-weight:600;line-height:1.35}.eco{display:inline-block;margin-right:4px;padding:1px 7px;border-radius:7px;background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2);color:var(--soft);font-size:13px;font-weight:500;vertical-align:2px;font-variant-numeric:tabular-nums}
+.line{margin-top:6px;line-height:1.9;font-variant-numeric:tabular-nums}.line:empty{display:none}.line b{color:var(--soft);font-weight:400;font-size:14px;margin-left:2px}
+#mBook{margin-top:6px}
+.graph{position:relative;margin:8px 0 4px;min-height:140px;touch-action:pan-y}.graph svg{display:block;cursor:crosshair}
+.graph .ref{stroke:var(--soft);stroke-width:1.5;stroke-dasharray:6 4}.graph .axis{stroke:var(--line2);stroke-width:1}
+.graph .lab{fill:var(--soft);font:12px Gabarito,sans-serif}.graph .tk{fill:var(--soft);font:11px Gabarito,sans-serif;font-variant-numeric:tabular-nums}
+.graph .ev{fill:none;stroke:var(--a2);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.graph .xh,.graph .cur{stroke:var(--ink);stroke-width:1;opacity:.55}.graph .cur{opacity:.9}
+.graph .dot{fill:var(--a2);stroke:var(--panel);stroke-width:2}
+.tip{position:absolute;top:0;z-index:3;pointer-events:none;padding:6px 9px;border-radius:9px;background:var(--raise);border:1px solid var(--line2);font-size:13px;line-height:1.3;white-space:nowrap;box-shadow:0 8px 20px -8px #000}
+.tip b{display:block;font-size:15px;font-variant-numeric:tabular-nums}.tip span{color:var(--soft)}
+.mlist{max-height:230px;overflow-y:auto;margin-top:6px}
+.mt{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}.mt th{width:34px;text-align:left;color:var(--soft);font-weight:400;font-size:14px}
+.mt td{width:50%;padding:1px 0;white-space:nowrap}.mt td small{margin-left:4px;font-size:12px;color:var(--soft)}
+@media(max-width:560px){.top{flex-wrap:wrap}.tabs{margin-left:0;width:100%}.tabs button{flex:1;padding:0 8px}}
+
+/* the new-game dialog */
+dialog{border:1px solid var(--line2);border-radius:24px;background:var(--panel);color:var(--ink);padding:0;width:min(940px,calc(100vw - 24px));
+max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;box-shadow:0 40px 120px -30px #000}
+dialog::backdrop{background:#05070bcc;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}
+fieldset{border:0;padding:0;margin:20px 0 0;min-width:0}legend{padding:0;font-weight:700}
+.dh{padding:22px 22px 0}.dh h2{font-size:26px;line-height:1.1}.dh p{color:var(--soft);margin-top:4px}
+.dg{display:grid;gap:0 28px;padding:0 22px}
+@media(min-width:800px){.dg{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);align-items:start}.set{position:sticky;top:0}}
+.seg{margin-top:18px}.segs{display:grid;grid-template-columns:1fr 1fr;gap:4px;padding:4px;border-radius:16px;background:var(--well);border:1px solid var(--line)}
+.segs label,.opts label{position:relative}
+.segs input,.pk input,.opts input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}
+.segs span{display:grid;justify-items:center;align-content:center;min-height:56px;border-radius:12px;color:var(--soft);transition:background .15s,color .15s}
+.segs b{font-size:17px;line-height:1.2}.segs small{font-size:12px}
+.segs input:checked+span{background:var(--raise);color:var(--ink);box-shadow:inset 0 0 0 1px var(--line2),0 6px 16px -8px #000}
+.segs input:checked+span b{background:var(--grad);-webkit-background-clip:text;background-clip:text;color:transparent}
+.segs input:focus-visible+span{outline:2px solid var(--a2);outline-offset:2px}
+.grp{display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px;margin-top:18px;font-size:13px;color:var(--soft)}
+.grp::before{content:"";flex:none;width:9px;height:9px;border-radius:50%;background:var(--c)}
+.grp b{color:var(--ink);font-size:15px;font-weight:600}
+#human>div:first-of-type .grp{margin-top:14px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:8px;margin-top:8px}.grid.one{grid-template-columns:1fr}
+.pk{position:relative;display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:14px;border:1px solid var(--line);background:var(--well);transition:border-color .15s,background .15s}
+.pk:hover{border-color:var(--line2)}
+.pk .av{width:36px;height:36px;border-radius:11px;font-size:13px}
+.pk b{display:block;font-size:15px;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pk small{display:block;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+.pk.on{border-color:var(--c);background:var(--raise);box-shadow:inset 0 0 0 1px var(--c)}
+@supports (color:color-mix(in srgb,red 10%,blue)){.pk.on{background:color-mix(in srgb,var(--c) 14%,var(--well))}}
+.pk:has(input:focus-visible){outline:2px solid var(--a2);outline-offset:2px}
+.pk.wide{padding:14px;align-items:flex-start}.pk.wide .av{width:48px;height:48px;border-radius:14px;font-size:15px}.pk.wide b{font-size:17px}.pk.wide small{font-size:14px;white-space:normal;margin-top:3px}
+#engine .grid{margin-top:14px}
+#about{margin-top:18px;padding:16px;border-radius:18px;background:var(--well);border:1px solid var(--line);min-height:236px}
+.ah{display:flex;align-items:center;gap:12px;margin-bottom:10px}.ah .av{width:52px;height:52px;border-radius:16px;font-size:17px}
+.ah .pn{font-size:19px;font-weight:700;line-height:1.2}
+.tag{display:inline-block;margin-top:4px;font-size:12px;font-weight:600;padding:2px 9px;border-radius:999px;color:var(--c);background:#ffffff0d;box-shadow:inset 0 0 0 1px currentColor}
+.si{width:1.25em;height:1.25em;flex:none;color:var(--c)}.tag .si{width:14px;height:14px;margin:-2px 4px 0 -2px;vertical-align:middle}
+.grp:has(.si)::before{display:none}.grp .si{width:18px;height:18px}
+.map{margin:14px 0 0}.map .ol{display:block;margin-bottom:6px;font-size:13px;color:var(--soft)}
+.mapq{display:grid;grid-template:auto 1fr auto/auto minmax(0,1fr) auto;gap:4px 6px;align-items:center;justify-items:center;font-size:11px;color:var(--dark)}
+.mapq .x1{grid-area:1/2}.mapq .x2{grid-area:3/2}.mapq .x3,.mapq .x4{writing-mode:vertical-rl}.mapq .x3{grid-area:2/1;transform:rotate(180deg)}.mapq .x4{grid-area:2/3}
+.cells{grid-area:2/2;position:relative;display:grid;grid-template-columns:1fr 1fr;gap:4px;width:100%}
+.z{display:flex;flex-direction:column;align-items:center;gap:3px;height:76px;padding:9px 4px;border-radius:12px;background:#ffffff06;border:1px solid var(--line);color:var(--soft);font-size:12px;font-weight:600}
+.z.lo{justify-content:flex-end}.z .si{width:18px;height:18px;opacity:.75}
+.mid{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;gap:5px;padding:4px 10px 4px 8px;border-radius:999px;background:var(--well);border:1px solid var(--line2);color:var(--soft);font-size:12px;font-weight:600;white-space:nowrap}
+.mid .si{width:16px;height:16px;opacity:.75}
+.z.on,.mid.on{color:var(--ink);border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--well))}.z.on .si,.mid.on .si{opacity:1}
+.map .av{width:22px;height:22px;border-radius:7px;font-size:9px}.z .av{margin-top:auto}.z.lo .av{order:-1;margin:0 0 auto}
+.map figcaption{margin-top:8px;font-size:13px;color:var(--soft)}.map figcaption b{color:var(--ink)}
+.big{display:block;margin-top:6px;font-size:40px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;height:44px;accent-color:var(--a1);margin:0}
+.hint{font-size:13px;color:var(--soft);line-height:1.35}
+.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.opts label{flex:1 1 auto}
+.opts span{display:grid;place-items:center;min-height:44px;padding:0 12px;border:1px solid var(--line2);border-radius:12px;transition:background .15s,border-color .15s}
+.opts input:checked+span{border-color:var(--a1);background:var(--raise);box-shadow:inset 0 0 0 1px var(--a1)}
+.opts input:focus-visible+span{outline:2px solid var(--a2);outline-offset:2px}
+.end{position:sticky;bottom:0;z-index:2;display:flex;gap:8px;margin-top:22px;padding:14px 22px calc(18px + env(safe-area-inset-bottom));background:var(--panel);border-top:1px solid var(--line)}
+.end .b{flex:1}.end .go{flex:2}
+</style></head><body>
+<header class="top">
+ <a class="brand" id="toHome" href="./" title="Home"><img class="logo" src="icons/icon-192.png" alt=""><h1>Chess <em>Ai0</em><small>All in 0ne</small></h1></a>
+ <nav class="tabs" id="tabs" role="tablist" aria-label="Sections" hidden>
+  <button type="button" role="tab" id="tab-play" aria-controls="play" aria-selected="true">Play</button>
+  <button type="button" role="tab" id="tab-match" aria-controls="match" aria-selected="false" tabindex="-1">Match</button>
+  <button type="button" role="tab" id="tab-study" aria-controls="study" aria-selected="false" tabindex="-1">Analysis</button>
+ </nav>
+</header>
+<main id="home" class="home" aria-labelledby="homeH">
+<section class="hero">
+ <img class="mark" src="icons/icon-512.png" alt="">
+ <p class="kicker">All in 0ne</p>
+ <h2 class="lead" id="homeH">Play the greats. Watch them <em>play each other</em>. See every move explained.</h2>
+ <p class="sub">24 famous players, each in their own style, plus five engines: Stockfish 19, Patricia, Rodent IV, Lozza and Maia-3. Everything runs on your device, even offline.</p>
+</section>
+<section class="doors" aria-label="Sections">
+ <article class="door">
+  <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3.5a2.6 2.6 0 0 0-1.6 4.6C9.3 8.8 8.7 9.8 8.7 11h6.6c0-1.2-.6-2.2-1.7-2.9A2.6 2.6 0 0 0 12 3.5zM9.6 11.5c0 2.6-1 4.6-2.6 6.2h10c-1.6-1.6-2.6-3.6-2.6-6.2M5.5 20.5h13"/></svg></span>
+  <h3>Play</h3>
+  <p>Take on a famous player at their real rating, or one of five engines, with a clock if you like.</p>
+  <p class="now" id="playNow"></p>
+  <div class="row"><button class="b go open" id="hPlay">New game</button><button class="b alt" id="hNew" hidden>New game</button></div>
+ </article>
+ <article class="door">
+  <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4.5 4.5l10 10M19.5 4.5l-10 10M12.5 16.5l4 4M11.5 16.5l-4 4M15.5 13.5l4 4M8.5 13.5l-4 4"/></svg></span>
+  <h3>Match</h3>
+  <p>Players vs players: pick any two sides and watch them play, with the opening named and every move explained.</p>
+  <p class="now" id="matchNow"></p>
+  <div class="row"><button class="b go open" id="hMatch">Watch a match</button></div>
+ </article>
+ <article class="door">
+  <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 20h16M5 15.5l4.5-5 3.5 3 6-7.5"/></svg></span>
+  <h3>Analysis</h3>
+  <p>Look at any position with an engine's best lines, Maia-3's human moves, or a famous player's eyes.</p>
+  <p class="now" id="studyNow"></p>
+  <div class="row"><button class="b go open" id="hStudy">Analyse</button></div>
+ </article>
+</section>
+<section class="train" id="train" aria-labelledby="trainH">
+ <div class="th"><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12a8 8 0 0 1 13.7-5.6L20 8.7M20 4v4.7h-4.7M20 12a8 8 0 0 1-13.7 5.6L4 15.3M4 20v-4.7h4.7"/></svg></span><h3 id="trainH">Player training</h3></div>
+ <p>Keeps the famous players' real games up to date, and retrains their bots from them so they play more like the real players. Each bot is checked on games it never trained on: how often its first choice is the move the player really made.</p>
+ <div id="tOn" hidden>
+  <div class="tstat">
+   <div><b id="tGames">–</b><span>games in the game base</span></div>
+   <div><b id="tFresh">–</b><span>last refreshed</span></div>
+   <div><b id="tTrained">–</b><span>last trained</span></div>
+   <div><b id="tLike">–</b><span>guessed their real move, trained vs Maia alone</span></div>
+  </div>
+  <div class="row"><button class="b go" id="tRefresh">Refresh games</button><button class="b" id="tTrain">Train players</button><button class="b" id="tStop" hidden>Stop</button><button class="b go" id="tReload" hidden>New styles ready: reload to play them</button></div>
+  <div class="tprog" id="tProg" hidden><i><b id="tBar"></b></i><p id="tStage" aria-live="polite"></p><p class="log" id="tLog"></p></div>
+  <details><summary>Each player</summary><div class="tw"><table>
+   <thead><tr><th scope="col">Player</th><th scope="col">Games</th><th scope="col">New since training</th><th scope="col">Guessed their move: Maia alone → trained</th><th scope="col">Style by phase</th></tr></thead>
+   <tbody id="tRows"></tbody></table></div></details>
+ </div>
+ <p class="off" id="tOff" hidden>This runs on your Mac, from the app's source code: in Terminal, in the chess-hq folder, run <code>python3 backend/server.py</code> and open <code>http://127.0.0.1:8765</code>. See <a href="https://github.com/ibiswasaikat/chess-hq/tree/main/backend">backend</a> for more.</p>
+</section>
+<section class="cast" aria-labelledby="castH">
+ <h3 id="castH">Who's here</h3><p class="hint">Pick anyone to start a game against them.</p>
+ <div id="cast"></div>
+</section>
+</main>
+<main id="play" role="tabpanel" aria-labelledby="tab-play" hidden>
 <section class="table" aria-label="Game">
- <div class="across" id="opp">
-  <div class="who"><b id="rate">1500</b><span id="lvl"></span><span id="mood">Setting up</span></div>
-  <svg viewBox="26 8 188 168" aria-hidden="true">
-   <path d="M18 178c4-34 34-46 70-50h64c36 4 66 16 70 50z" fill="#d62f3a"/><path d="M92 126c8 16 48 16 56 0l8 5c-10 24-62 24-72 0z" fill="#a91f2b"/>
-   <g id="head">
-    <path d="M102 104h36v26c-8 12-28 12-36 0z" fill="#c98255"/>
-    <ellipse cx="77" cy="80" rx="8" ry="12" fill="#d8946a"/><ellipse cx="163" cy="80" rx="8" ry="12" fill="#d8946a"/>
-    <path d="M78 62c0-28 18-42 42-42s42 14 42 42v22c0 24-20 38-42 38S78 108 78 84z" fill="#e5a57c"/>
-    <path d="M74 72c-8-34 12-60 44-59 14-9 50 2 49 36 1 8-1 16-3 22-4-14-10-21-18-24-18 6-42 4-54-2-10 4-15 13-18 27z" fill="#5b2c33"/>
-    <g fill="#fff"><ellipse cx="102" cy="77" rx="12" ry="11"/><ellipse cx="138" cy="77" rx="12" ry="11"/></g>
-    <g id="pup" fill="#1d1533"><circle cx="102" cy="77" r="5.4"/><circle cx="138" cy="77" r="5.4"/></g>
-    <g id="lids" fill="#d8946a"><ellipse cx="102" cy="77" rx="13" ry="12"/><ellipse cx="138" cy="77" rx="13" ry="12"/></g>
-    <g fill="none" stroke="#1d1533" stroke-width="3"><circle cx="102" cy="77" r="15"/><circle cx="138" cy="77" r="15"/><path d="M117 75q3-3 6 0M87 74l-8-3M153 74l8-3"/></g>
-    <g fill="none" stroke="#5b2c33" stroke-width="5" stroke-linecap="round"><path id="brL" d="M91 57q10-5 20-1"/><path id="brR" d="M129 56q10-4 20 1"/></g>
-    <path d="M120 82q-6 11 1 13" fill="none" stroke="#b86f46" stroke-width="3" stroke-linecap="round"/>
-    <path id="mouth" d="M109 106q11 3 22 0" fill="none" stroke="#7d3526" stroke-width="4" stroke-linecap="round"/>
-   </g>
-   <g id="fist"><path d="M128 178c-2-22 0-36 8-44l26 8c2 14 6 24 10 36z" fill="#b92330"/><path d="M122 124c0-9 8-13 18-11 13 1 24 6 25 16 1 11-8 19-21 18-13 0-22-8-22-23z" fill="#e5a57c"/><path d="M131 116l-1 13M141 115l0 14M151 118l0 12" stroke="#b86f46" stroke-width="2.5" stroke-linecap="round"/></g>
-  </svg>
+ <div class="strip" id="opp">
+  <span class="av" id="oppAv" aria-hidden="true"></span>
+  <div class="who"><b id="rate"></b><span id="lvl"></span><span id="mood">Setting up</span></div>
   <output class="clock" id="ckO" aria-label="Opponent's clock">5:00</output>
  </div>
  <div class="board" id="board" aria-label="Chess board"></div>
- <div class="near"><p id="say" role="status">You're White. Make a move.</p><output class="clock" id="ckM" aria-label="Your clock">5:00</output></div>
- <div class="acts"><button class="b go" id="new">New</button><button class="b" id="back">Takeback</button><button class="b" id="draw">Draw?</button><button class="b" id="quit">Resign</button></div>
+ <div class="strip"><span class="av you" aria-hidden="true">You</span><p id="say" role="status">You're White. Make a move.</p><output class="clock" id="ckM" aria-label="Your clock">5:00</output></div>
+ <div class="acts"><button class="b go" id="new">New game</button><button class="b" id="back">Takeback</button><button class="b" id="draw">Draw?</button><button class="b" id="quit">Resign</button></div>
 </section>
-<style>
-.side{padding-top:28px;display:grid;gap:26px;align-content:start}
-#think{display:grid;gap:8px;margin-top:10px}
-.mv{display:grid;grid-template-columns:62px minmax(0,1fr) 44px;gap:10px;align-items:center;font-size:17px}
-.mv span{height:20px;border-radius:5px;background:var(--line);overflow:hidden}.mv span i{display:block;height:100%;background:var(--dark);border-radius:5px}
-.mv.me{font-weight:700}.mv.me span i{background:var(--red)}.mv em{font-style:normal;text-align:right;font-variant-numeric:tabular-nums}
-.side p{color:var(--soft);max-width:60ch;margin-top:6px}
-#moves{margin-top:10px;display:flex;flex-wrap:wrap;gap:2px 10px;max-height:150px;overflow-y:auto;font-variant-numeric:tabular-nums}#moves b{color:var(--soft);font-weight:400}
-.row{display:flex;gap:8px;margin-top:12px}
-@media(min-width:900px){main{grid-template-columns:minmax(0,600px) minmax(0,1fr);padding-top:12px}.side{padding-top:60px}.table{max-width:min(600px,max(340px,calc(100svh - 290px)))!important}}
-</style>
 <section class="side" aria-label="About the game">
- <div><h2>What it weighed</h2><p id="why">After it moves, you'll see the moves it had in mind and how likely each one was.</p><div id="think"></div></div>
- <div><h2>Moves</h2><div id="moves"><span>None yet.</span></div><div class="row"><button class="b" id="pgn">Copy PGN</button><button class="b" id="flip">Flip board</button></div></div>
+ <div class="box"><h2 id="cardH">About the opponent</h2><div class="card" id="card"></div></div>
+ <div class="box"><h2>What it weighed</h2><p id="why"></p><div id="think"></div></div>
+ <div class="box"><h2>Moves</h2><div id="moves"><span>None yet.</span></div><div class="row"><button class="b" id="study1">Analyse</button><button class="b" id="pgn">Copy PGN</button><button class="b" id="flip">Flip board</button></div></div>
 </section>
 </main>
-<style>
-.proof{background:#3d60c6;color:#fff;padding:40px 16px}
-.proof>div{max-width:1036px;margin:auto;display:grid;gap:28px 48px;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
-.proof h2{font-size:32px;line-height:1.05;margin-bottom:8px}.proof p{max-width:60ch}.proof h3{font-size:18px;margin:0 0 10px}
-.bar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 12px;margin-bottom:12px}.bar i{grid-column:1/-1;height:22px;background:#ffffff33;border-radius:5px;overflow:hidden}.bar i b{display:block;height:100%;background:#fff;border-radius:5px}.bar.k i b{background:var(--mark)}.bar strong{font-variant-numeric:tabular-nums}
-.foot{padding:26px 16px 40px;max-width:1068px;margin:auto;font-size:14px;color:var(--soft)}.foot a{color:inherit}.foot p{max-width:80ch}
-dialog{border:0;border-radius:20px;background:var(--panel);color:var(--ink);padding:22px;width:min(420px,calc(100vw - 24px))}dialog{max-height:calc(100dvh - 20px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto}dialog::backdrop{background:#1d1533b0}
-fieldset{border:0;padding:0;margin:18px 0 0}legend{padding:0;font-weight:700}
-.opts{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.opts label{position:relative;flex:1 1 auto}
-.opts input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:pointer}.opts span{display:grid;place-items:center;min-height:44px;padding:0 12px;border:2px solid var(--line);border-radius:12px}
-.opts input:checked+span{background:var(--ink);color:var(--panel);border-color:var(--ink)}.opts input:focus-visible+span{outline:3px solid var(--red);outline-offset:2px}
-input[type=range]{width:100%;height:44px;accent-color:var(--red);margin:0}
-.big{font-size:40px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
-dialog .row .b{flex:1}
-.end{position:sticky;bottom:-22px;margin:18px -22px -22px;padding:12px 22px 22px;background:var(--panel)}
-#os label{flex:0 1 auto}#os span{padding:0 11px}
-#about{min-height:96px;margin:10px 0 0;padding:0 0 0 18px;color:var(--soft);font-size:15px;line-height:1.4}
-</style>
-<section class="proof"><div>
- <div><h2>It learned from people</h2><p>Most engines look for the best move, then get weakened on purpose. This one was trained only on games between people, and predicts what a player at your chosen rating would do next. That includes the mistakes.</p></div>
- <div><h2>Twelve famous styles</h2><p>Each style comes from that player's own games, 28,072 in all: the openings they chose, and the kinds of moves they favoured compared with the others. On games kept aside, 8 of the 12 styles predicted their own player better than any other style did. Top players agree on most moves, so each style is turned up three times here to make it noticeable.</p></div>
- <div><h3>Top choice is the move the real player made</h3><div class="bar k"><span>This opponent</span><strong>53%</strong><i><b style="width:53%"></b></i></div><div class="bar"><span>Stockfish 16</span><strong>37%</strong><i><b style="width:37%"></b></i></div></div>
- <div><h3>Moves that throw away two pawns or more</h3><div class="bar"><span>Real players</span><strong>9.8%</strong><i><b style="width:49%"></b></i></div><div class="bar k"><span>This opponent</span><strong>9.7%</strong><i><b style="width:48.5%"></b></i></div></div>
-</div></section>
-<footer class="foot"><p>The charts were tested on rated Lichess games from 2013 to 2017, before the games it learned from: 9,000 positions for the first chart (2,500 for Stockfish) and 1,800 others, kept out of the tuning, for the second. Players were rated 900 to 2300. Above 1800 it still slips a little more than people do, 6.0% against 4.4%. The moves come from the network. Its thinking time, its hurry when low on time, and when it resigns or takes a draw are hand-written rules.</p><p style="margin-top:10px">The styles borrow habits, not strength: none of these opponents plays as well as the person it is named after, and none of those people is involved. Games run to 2022 and come from <a href="https://www.pgnmentor.com">PGN Mentor</a> by way of <a href="https://github.com/rozim/ChessData">ChessData</a>.</p><p style="margin-top:10px">Model: <a href="https://github.com/CSSLab/maia3">Maia-3 5M</a> by the CSSLab at the University of Toronto (Monroe et al., 2026). Pieces by Colin M.L. Burnett, GPL. Rules by chess.js. Runs in your browser with ONNX Runtime. <a href="https://github.com/ibiswasaikat/chess-hq">Source code on GitHub</a>.</p></footer>
+<main id="match" role="tabpanel" aria-labelledby="tab-match" hidden>
+<section class="table" aria-label="Match board">
+ <div class="strip" id="mTop"><span class="av" aria-hidden="true"></span><div class="who"><b></b><span></span><span class="st"></span></div></div>
+ <div class="bw"><div class="bar" id="mBar" aria-hidden="true"><i id="mFill"></i></div><div class="board" id="mBoard" aria-label="Match board"></div></div>
+ <div class="strip" id="mBot"><span class="av" aria-hidden="true"></span><div class="who"><b></b><span></span><span class="st"></span></div></div>
+ <div class="acts"><button class="b go" id="mGo">Start</button><button class="b" id="mNew">New match</button><button class="b" id="mStudy">Analyse</button><button class="b" id="mFlip">Flip board</button></div>
+</section>
+<section class="side" aria-label="Players, reasons and moves">
+ <div class="box">
+  <h2>Players vs players</h2>
+  <div class="vs"><label class="ol" for="mW">White</label><select id="mW"></select><label class="ol" for="mB">Black</label><select id="mB"></select>
+   <button class="b" id="mSwap" aria-label="Swap colours" title="Swap colours"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v13m0 0l-3-3m3 3l3-3M17 20V7m0 0l-3 3m3-3l3 3"/></svg></button></div>
+  <div class="aopt"><span class="ol" id="mSpeedL">Speed</span><div class="opts mini" id="mSpeed" role="radiogroup" aria-labelledby="mSpeedL"></div></div>
+  <p class="status" id="mStatus" aria-live="polite"></p>
+ </div>
+ <div class="box"><h2>Opening</h2><p class="op" id="mOpen"></p><div class="line" id="mLine"></div><p class="note" id="mBook"></p></div>
+ <div class="box"><h2>Why that move</h2><p class="note" id="mWhen"></p><p id="mWhy"></p><div id="mThink"></div></div>
+ <div class="box"><h2>How it went</h2><p class="note" id="mNow"></p><div class="graph" id="mGraph"></div>
+  <div class="mlist" id="mMoves"></div>
+  <div class="row wrap"><button class="b" id="mLive" hidden>Back to the game</button><button class="b" id="mPgn">Copy PGN</button></div>
+  <p class="note">Click a move or the graph to see that moment. Keys: ← → to step, ↑ ↓ for the start and the latest move, F to flip.</p>
+ </div>
+</section>
+</main>
+<main id="study" role="tabpanel" aria-labelledby="tab-study" hidden>
+<section class="table" aria-label="Analysis board">
+ <div class="strip"><span class="av e-stockfish" id="aAv" aria-hidden="true">SF</span><div class="who"><b id="aName">Stockfish 19</b><span><span id="aWhere">Starting position</span><span id="aScore"></span></span></div></div>
+ <div class="bw"><div class="bar" id="aBar" aria-hidden="true"><i id="aFill"></i></div><div class="board" id="aBoard" aria-label="Analysis board"></div></div>
+ <div class="acts nav">
+  <button class="b" id="aFirst" aria-label="To the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 5v14M18 6l-8 6 8 6z"/></svg></button>
+  <button class="b" id="aPrev" aria-label="Back one move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M16 6l-8 6 8 6z"/></svg></button>
+  <button class="b" id="aNext" aria-label="Forward one move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6l8 6-8 6z"/></svg></button>
+  <button class="b" id="aLast" aria-label="To the end"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 5v14M6 6l8 6-8 6z"/></svg></button>
+  <button class="b" id="aFlip" aria-label="Flip the board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v13m0 0l-3-3m3 3l3-3M17 20V7m0 0l-3 3m3-3l3 3"/></svg></button>
+ </div>
+</section>
+<section class="side" aria-label="Engine and moves">
+ <div class="box">
+  <h2>Analyse with</h2>
+  <div class="segs six" role="radiogroup" aria-label="Engine">
+   <label><input type="radio" name="aeng" value="stockfish" id="aeng-stockfish"><span><b>Stockfish 19</b><small>Best moves</small></span></label>
+   <label><input type="radio" name="aeng" value="patricia" id="aeng-patricia"><span><b>Patricia</b><small>Aggressive</small></span></label>
+   <label><input type="radio" name="aeng" value="rodent" id="aeng-rodent"><span><b>Rodent IV</b><small>Personalities</small></span></label>
+   <label><input type="radio" name="aeng" value="lozza" id="aeng-lozza"><span><b>Lozza 12</b><small>Self-taught</small></span></label>
+   <label><input type="radio" name="aeng" value="maia" id="aeng-maia"><span><b>Maia-3</b><small>Human moves</small></span></label>
+   <label><input type="radio" name="aeng" value="player" id="aeng-player"><span><b>A player</b><small>Their style</small></span></label>
+  </div>
+  <div class="aopt" id="aopt-lines"><span class="ol" id="aLinesL">Lines</span><div class="opts mini" id="aLines" role="radiogroup" aria-labelledby="aLinesL"></div></div>
+  <div class="aopt" id="aopt-rodent" hidden><label class="ol" for="aPers">Personality</label><select id="aPers"></select></div>
+  <div class="aopt" id="aopt-maia" hidden><label class="ol" for="aElo">Rating <output id="aEloOut" for="aElo">1500</output></label><input type="range" id="aElo" min="600" max="2600" step="50" value="1500"></div>
+  <div class="aopt" id="aopt-player" hidden><label class="ol" for="aWho">Player</label><select id="aWho"></select><label class="tick"><input type="checkbox" id="aCheck"> Check with Stockfish</label></div>
+  <p class="status" id="aStatus" aria-live="polite"></p>
+  <div id="aOut"></div>
+ </div>
+ <div class="box"><h2>Moves</h2><div class="tree" id="aMoves"></div>
+  <div class="row wrap"><button class="b" id="aMine">Load my game</button><button class="b" id="aPaste">Paste PGN or FEN</button><button class="b" id="aClear">New board</button></div>
+  <div class="row wrap"><button class="b" id="aPgn">Copy PGN</button><button class="b" id="aFen">Copy FEN</button></div>
+  <p class="note">Keys: ← → to step through, ↑ ↓ for the start and end, F to flip.</p>
+ </div>
+</section>
+</main>
+<footer class="foot"><p><b>Chess Ai0</b> · moves by <a href="https://github.com/CSSLab/maia3">Maia-3</a> (CSSLab, University of Toronto) and <a href="https://stockfishchess.org">Stockfish</a> (GPL-3.0, via <a href="https://github.com/nmrugg/stockfish.js">stockfish.js</a>) · <a href="https://github.com/Adam-Kulju/Patricia">Patricia</a> by Adam Kulju (MIT) · <a href="https://github.com/nescitus/rodent-iv">Rodent IV</a> by Pawel Koziol and Bernhard C. Maerz (GPL-3.0) · <a href="https://github.com/op12no2/lozza">Lozza</a> by Colin Jenkins (free to use) · opening names from the <a href="https://github.com/lichess-org/chess-openings">Lichess opening list</a> (public domain) · styles from games via <a href="https://www.pgnmentor.com">PGN Mentor</a> and <a href="https://database.lichess.org/#broadcasts">Lichess broadcasts</a> · pieces by Colin M.L. Burnett (GPL) · rules by chess.js · <a href="https://github.com/ibiswasaikat/chess-hq">Source code</a></p></footer>
 
 <dialog id="dlg" aria-labelledby="dt"><form method="dialog" id="form">
- <h2 id="dt">New game</h2>
- <fieldset><legend>Plays in the style of</legend><div class="opts" id="os"></div><ul id="about"></ul></fieldset>
- <fieldset><legend>Opponent's rating</legend><output class="big" id="eloOut" for="elo">1500</output><input type="range" id="elo" min="600" max="2600" step="50" value="1500" aria-label="Opponent's rating"></fieldset>
- <fieldset><legend>You play</legend><div class="opts" id="oc"></div></fieldset>
- <fieldset><legend>Clock, minutes + seconds per move</legend><div class="opts" id="ot"></div></fieldset>
- <fieldset><legend>Replies</legend><div class="opts" id="op"></div></fieldset>
- <div class="row end"><button class="b" value="x" formnovalidate>Cancel</button><button class="b go" value="go">Start</button></div>
+ <div class="dh"><h2 id="dt">New game</h2><p>Play a famous player's style, or an engine.</p></div>
+ <div class="dg">
+  <div class="pick">
+   <fieldset class="seg"><legend class="sr">Opponent type</legend><div class="segs">
+    <label><input type="radio" name="side" value="human" id="side-human"><span><b>Human</b><small id="nHuman"></small></span></label>
+    <label><input type="radio" name="side" value="engine" id="side-engine"><span><b>Engine</b><small>Stockfish · Patricia · Rodent · Lozza · Maia</small></span></label>
+   </div></fieldset>
+   <fieldset id="human"><legend class="sr">Famous players, by playing style</legend></fieldset>
+   <fieldset id="engine" hidden><legend class="sr">Engines</legend></fieldset>
+  </div>
+  <div class="set">
+   <div class="card" id="about"></div>
+   <fieldset><legend id="eloL">Rating</legend><output class="big" id="eloOut" for="elo">1500</output>
+    <input type="range" id="elo" min="600" max="2600" step="50" value="1500" aria-labelledby="eloL"><p class="hint" id="eloHint"></p></fieldset>
+   <fieldset id="persF" hidden><legend><label for="pers">Personality</label></legend><select id="pers"></select><p class="hint" id="persHint"></p></fieldset>
+   <fieldset><legend>You play</legend><div class="opts" id="oc"></div></fieldset>
+   <fieldset><legend>Clock, minutes + seconds per move</legend><div class="opts" id="ot"></div></fieldset>
+   <fieldset><legend>Replies</legend><div class="opts" id="op"></div></fieldset>
+  </div>
+ </div>
+ <div class="end"><button class="b" value="x" formnovalidate>Cancel</button><button class="b go" value="go">Start game</button></div>
+</form></dialog>
+
+<dialog id="pasteDlg" class="small" aria-labelledby="pasteH"><form method="dialog" id="pasteF">
+ <div class="dh"><h2 id="pasteH">Paste a game or a position</h2><p>A game in PGN, like 1. e4 e5 2. Nf3, or a position in FEN.</p></div>
+ <div class="pad"><label class="sr" for="pasteT">Game or position</label><textarea id="pasteT" rows="7" spellcheck="false" autocomplete="off"></textarea><p class="hint err" id="pasteE" role="alert"></p></div>
+ <div class="end"><button class="b" value="x" formnovalidate>Cancel</button><button class="b go" value="go">Load</button></div>
 </form></dialog>
 
 <script type="module">
 import { Chess } from './chess.js';
-import { restyle, key } from './style.js';
+import { maia, bootMaia, ask, STY, styled, sharpness, getBook, fromBook, check, strictness, warmth, choose, weighed, explain, rowsHtml, linesHtml, score, pct, sans } from './brain.js';
+import { PLAYERS, GROUPS, icon } from './players.js';
+import { Engine, UCI, PERSONAS, playsAt } from './sf.js';
+import { makeBoard } from './board.js';
+import { initAnalysis, showAnalysis, loadGame, studySummary } from './analysis.js';
+import { initMatch, showMatch, matchSummary } from './match.js';
+import { initTraining, showTraining } from './training.js';
 const $ = id => document.getElementById(id), R = Math.random, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
-const KEY = 'human-chess-1', other = c => c === 'w' ? 'b' : 'w';
+const KEY = 'human-chess-1', other = c => c === 'w' ? 'b' : 'w'; // the app's old name, so saved games carry over
 
-// ---------- settings ----------
+// ---------- who you can play ----------
+// Engine: Stockfish, Patricia, Rodent, Lozza, and Maia-3 on its own. Human: famous players, each Maia-3 steered by their
+// style (styles.json). An engine without min and max always plays at full strength; for the others the slider's end is full.
+const ENGINES = {
+  stockfish: {
+    name: 'Stockfish 19', mono: 'SF', blurb: 'The strongest engine there is. Set it anywhere from 1320 to full strength.',
+    from: 'Open source · first released in 2008', title: 'The strongest chess engine there is',
+    more: ['Looks far ahead through a huge number of positions and judges each one with a small neural network', 'Has won the Top Chess Engine Championship many times', 'This is the lite version made for browsers. At full strength it is far stronger than any human'],
+    min: 1320, max: 3200, step: 10,
+  },
+  patricia: {
+    name: 'Patricia 5.1', mono: 'PA', blurb: 'Built to play as aggressively as it can: sacrifices and attacks. Set it from 500 to full strength.',
+    from: 'By Adam Kulju · open source', title: 'An engine built to attack',
+    more: ['Picks sharp, attacking moves and gives up material to get at the king, where most engines would play it safe', 'Scores more than twice Stockfish on the best-known measure of how aggressively engines play', 'Below full strength it picks from its five best moves, letting small slips add up as a person does, and still likes a sacrifice', 'At full strength it is far beyond any human player'],
+    min: 500, max: 3050, step: 50,
+  },
+  rodent: {
+    name: 'Rodent IV', mono: 'RD', blurb: 'Takes on a personality: after a famous player, or a character of its own. Set it from 800 to full strength.',
+    from: 'By Pawel Koziol and Bernhard C. Maerz · open source', title: 'An engine with personalities',
+    more: ['Each personality changes how it judges a position: what the pieces are worth, and how much it cares about attack, pawns or space', "Its famous players' personalities were tuned by hand by its authors and fans, so they are impressions, not copies", 'Plays weaker by thinking slower and judging less precisely'],
+    min: 800, max: 2850, step: 50,
+  },
+  lozza: {
+    name: 'Lozza 12', mono: 'LZ', blurb: 'Taught itself chess by playing itself, millions of games. Always at full strength.',
+    from: 'By Colin Jenkins · open source', title: 'An engine that taught itself chess',
+    more: ['Its neural network started from random numbers and learned only by playing itself, over about a billion positions', 'Written in JavaScript, so it runs in any browser as it is', 'It has no setting to play weaker, so it always plays at full strength, far beyond any human player'],
+  },
+  maia: {
+    name: 'Maia-3', mono: 'M3', blurb: 'Plays like a real person at any rating from 600 to 2600, mistakes included.',
+    from: 'CSSLab, University of Toronto', title: 'Plays like a real person at the rating you choose',
+    more: ['Trained on millions of human games to predict the move a player of that rating would make', 'Makes the kind of mistakes real players make at that rating', 'Thinks longer when several moves look good, and hurries when its clock runs low'],
+    min: 600, max: 2600, step: 50,
+  },
+};
+// Each style's colour, from players.js: --<style> for the page, and --c inside anything marked .g-<style>.
+document.head.insertAdjacentHTML('beforeend', `<style>:root{${GROUPS.map(g => `--${g.id}:${g.c}`).join(';')}}${GROUPS.map(g => `.g-${g.id}{--c:var(--${g.id})}`).join('')}</style>`);
+const GMS = Object.keys(PLAYERS).filter(id => STY[id]), isGM = id => GMS.includes(id);
+const group = id => GROUPS.find(g => g.id === PLAYERS[id]?.group);
+const nameOf = id => ENGINES[id]?.name || PLAYERS[id].name;
+const tone = id => ENGINES[id] ? 'e-' + id : 'g-' + PLAYERS[id].group;
+const mono = id => { if (ENGINES[id]) return ENGINES[id].mono; const w = PLAYERS[id].name.split(' '); return (w[0][0] + (w.length > 1 ? w.at(-1)[0] : '')).toUpperCase(); };
+const av = id => `<span class="av ${tone(id)}" aria-hidden="true">${mono(id)}</span>`;
+
+// ---------- the new-game dialog ----------
 const TIMES = [['1+0', 60, 0], ['3+2', 180, 2], ['5+3', 300, 3], ['10+5', 600, 5], ['No clock', 0, 0]];
-const opts = (box, name, list) => box.innerHTML = list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v.replace(/\W/g, '')}" value="${v}"><span>${t}</span></label>`).join('');
-opts($('oc'), 'col', [['w', 'White'], ['b', 'Black'], ['r', 'Random']]);
-opts($('ot'), 'time', TIMES.map(t => [t[0], t[0]]));
-opts($('op'), 'pace', [['human', 'Takes its time'], ['fast', 'Right away']]);
+const chips = (name, list) => list.map(([v, t]) => `<label><input type="radio" name="${name}" id="${name}-${v.replace(/\W/g, '')}" value="${v}"><span>${t}</span></label>`).join('');
+$('oc').innerHTML = chips('col', [['w', 'White'], ['b', 'Black'], ['r', 'Random']]);
+$('ot').innerHTML = chips('time', TIMES.map(t => [t[0], t[0]]));
+$('op').innerHTML = chips('pace', [['human', 'Takes its time'], ['fast', 'Right away']]);
+const pk = id => `<label class="pk ${tone(id)}"><input type="radio" name="who" id="who-${id}" value="${id}">${av(id)}<span><b>${STY[id].label}</b><small>${PLAYERS[id].elo}</small></span></label>`;
+// Famous players, grouped by how they play, strongest first.
+$('human').insertAdjacentHTML('beforeend', GROUPS.map(gr => {
+  const ids = GMS.filter(id => PLAYERS[id].group === gr.id).sort((a, b) => PLAYERS[b].elo - PLAYERS[a].elo);
+  return ids.length ? `<div class="g-${gr.id}" role="group" aria-labelledby="g-${gr.id}"><p class="grp" id="g-${gr.id}">${icon(gr.id)}<b>${gr.name}</b><span>${gr.about}</span></p><div class="grid">${ids.map(pk).join('')}</div></div>` : '';
+}).join(''));
+$('engine').insertAdjacentHTML('beforeend', `<div class="grid one">${Object.entries(ENGINES).map(([id, e]) =>
+  `<label class="pk wide ${tone(id)}"><input type="radio" name="who" id="who-${id}" value="${id}">${av(id)}<span><b>${e.name}</b><small>${e.blurb}</small></span></label>`).join('')}</div>`);
+$('nHuman').textContent = `${GMS.length} famous players`;
+// Rodent's personalities: its own, those after famous players, then its characters.
+const persOpts = () => `<option value="">Its own, no personality</option>` + [['After famous players', 0, 22], ['Characters of its own', 22]]
+  .map(([t, a, b]) => `<optgroup label="${t}">${PERSONAS.slice(a, b).map(x => `<option value="${x.id}">${x.name}</option>`).join('')}</optgroup>`).join('');
+const persona = id => PERSONAS.find(x => x.id === id);
+$('pers').innerHTML = $('aPers').innerHTML = persOpts();
+function setPers(v) { $('pers').value = dm.pers = persona(v) ? v : ''; $('persHint').textContent = persona(v)?.about || 'How Rodent judges positions when left to itself.'; }
+$('pers').addEventListener('change', () => setPers($('pers').value));
 
-// ---------- player styles ----------
-// styles.json: per player, trait weights learned from their games and a few measured facts. book-<id>.json: their openings.
-const STY = await fetch('./styles.json').then(r => r.json()).catch(() => ({})), books = {};
-opts($('os'), 'sty', [['none', 'No one'], ...Object.entries(STY).map(([id, p]) => [id, p.label])]);
-const style = () => STY[set.style];
-const getBook = async id => books[id] ||= await fetch(`./book-${id}.json`).then(r => r.json()).catch(() => ({}));
-// The moves this player chose in this exact position, with how many times.
-function fromBook(ms) {
-  const e = books[set.style]?.[key(fens.at(-1))];
-  if (!e || fens.length - 1 >= clamp(4 + (set.elo - 600) / 100, 4, 24)) return null; // weaker players know less theory
-  const l = e.split(' ').map(x => [ms.findIndex(m => m.lan === x.slice(0, 4)), +x.slice(4)]).filter(x => x[0] >= 0), n = l.reduce((a, x) => a + x[1], 0);
-  return n && R() < n / (n + 1.5) ? { l, n } : null;
+// Who they are, then how their style shows up here.
+function card(id) {
+  const li = t => `<li>${t}</li>`, x = ENGINES[id] || PLAYERS[id], s = !ENGINES[id] && STY[id];
+  return `<p class="pf">${x.from}</p><p class="pt">${x.title}</p><ul>${x.more.map(li).join('')}</ul>` + (s ? map(id) : '')
+    + (s ? `<p class="pl">Their style here, learned from ${s.games.toLocaleString('en')} of their games and played a little larger than life, so it shows in one game</p><ul>${s.facts.map(li).join('')}</ul>` + meter(id) : '');
 }
-function about() {
-  const p = STY[pick('sty')], ul = $('about');
-  ul.replaceChildren(...(p ? p.facts : ['An ordinary player at the rating you choose.']).map(t => Object.assign(document.createElement('li'), { textContent: t })));
+// Their playing style on the map of the five: attacking or patient, simplifying or complicating, or the Chameleon in the middle.
+function map(id) {
+  const me = group(id), at = g => g.id === me.id ? ' on' : '', mark = g => g.id === me.id ? av(id) : '';
+  const cell = g => `<div class="z g-${g.id}${g.y < 0 ? ' lo' : ''}${at(g)}">${icon(g.id)}${g.one}${mark(g)}</div>`;
+  const q = (x, y) => GROUPS.find(g => g.x === x && g.y === y), mid = GROUPS.find(g => !g.x);
+  return `<figure class="map"><span class="ol">Playstyle</span><div class="mapq" aria-hidden="true"><span class="x1">Attacking</span><span class="x3">Simplifying</span>`
+    + `<div class="cells">${[q(-1, 1), q(1, 1), q(-1, -1), q(1, -1)].map(cell).join('')}<div class="mid g-${mid.id}${at(mid)}">${icon(mid.id)}${mid.one}${mark(mid)}</div></div>`
+    + `<span class="x4">Complicating</span><span class="x2">Patient</span></div>`
+    + `<figcaption>Known as ${/^[AEIOU]/.test(me.one) ? 'an' : 'a'} <b>${me.one}</b>: they ${me.about}.</figcaption></figure>`;
+}
+// Where they sit between keeping control and taking risks, from how often they sacrificed and stormed versus traded and played quietly.
+function meter(id) {
+  const v = clamp(.5 + sharpness(id) * 2, .04, .96), word = v < .35 ? 'keeps control' : v > .65 ? 'takes risks' : 'balances risk and control';
+  return `<div class="meter" role="img" aria-label="In their games, ${PLAYERS[id].name.split(' ').at(-1)} ${word}"><span>Keeps control</span><i><b style="left:${(v * 100).toFixed(1)}%"></b></i><span>Takes risks</span></div>`;
 }
 const pick = n => document.querySelector(`input[name=${n}]:checked`)?.value;
-let plainElo = 1500;
-$('os').addEventListener('change', () => {
-  const on = pick('sty') !== 'none', was = $('os').dataset.on === '1';
-  if (on && !was) { plainElo = +$('elo').value; $('elo').value = 2600; } else if (!on && was) $('elo').value = plainElo;
-  $('os').dataset.on = on ? '1' : ''; $('eloOut').textContent = $('elo').value; about();
+const DEF = { who: 'maia', elo: 1500, col: 'w', time: '5+3', pace: 'human', pers: '', mem: { gm: 'magnus', eng: 'maia', maia: 1500, stockfish: 1600, patricia: 1600, rodent: 1600, pers: '' } };
+let dm = { ...DEF.mem }, chosenElo = 1500; // dm: the last player, engine and engine strengths picked in the dialog
+function showSide(s) { $('side-' + s).checked = true; $('human').hidden = s !== 'human'; $('engine').hidden = s !== 'engine'; }
+// Picking someone fits the slider to them: a famous player starts at their own rating, an engine where you left it.
+function select(id) {
+  $('who-' + id).checked = true;
+  document.querySelectorAll('.pk').forEach(l => l.classList.toggle('on', l.querySelector('input').checked));
+  const e = ENGINES[id], el = $('elo');
+  if (e) { dm.eng = id; if (e.max) Object.assign(el, { min: e.min, max: e.max, step: e.step }); }
+  else { dm.gm = id; Object.assign(el, { min: 600, max: Math.ceil(PLAYERS[id].elo / 50) * 50, step: 50 }); }
+  el.hidden = e && !e.max; $('persF').hidden = id !== 'rodent';
+  $('eloL').textContent = UCI[id] ? 'Strength' : 'Rating';
+  setElo(e ? (e.max ? dm[id] : 9999) : PLAYERS[id].elo);
+  $('about').innerHTML = `<div class="ah ${tone(id)}">${av(id)}<div><p class="pn">${nameOf(id)}</p><span class="tag">${e ? 'Engine' : icon(group(id).id) + group(id).one}</span></div></div>` + card(id);
+}
+// The rating to play at. Kept apart from the slider, which moves in steps, so a player's exact rating stays exact.
+function setElo(v) {
+  const id = pick('who'), p = !ENGINES[id] && PLAYERS[id], full = UCI[id] && playsAt(id, v) === 9999;
+  if (id === 'patricia' && !full) v = playsAt(id, v); // its skill levels: 500, 800, 1000, then every 100 or so
+  if (p) v = Math.min(v, p.elo); else if (ENGINES[id].max) dm[id] = v;
+  chosenElo = v; $('elo').value = v; $('eloOut').textContent = full ? 'Full' : v;
+  $('eloHint').textContent = UCI[id] && !ENGINES[id].max ? 'Full strength, always: it has no setting to play weaker.'
+    : UCI[id] && full ? 'Full strength: far beyond any human player.'
+    : id === 'stockfish' ? "Stockfish's own scale, measured against other engines, so it is tougher than a person with the same rating. Slide to the end for full strength."
+    : id === 'patricia' ? "Patricia's own skill levels. Below full strength it plays more like a person, letting small slips add up. Slide to the end for full strength."
+    : id === 'rodent' ? "Rodent's own scale: it thinks slower and judges less precisely. Slide to the end for full strength."
+    : !p ? 'It plays like people at that rating, mistakes included.'
+    : v < p.elo ? `Lowered from their top rating of ${p.elo}.` : 'Their top rating. Lower it for an easier game.';
+}
+$('form').addEventListener('change', ({ target: t }) => {
+  if (t.name === 'side') { showSide(t.value); if (!!ENGINES[pick('who')] !== (t.value === 'engine')) select(t.value === 'engine' ? dm.eng : dm.gm); }
+  else if (t.name === 'who') select(t.value);
 });
+$('elo').addEventListener('input', () => setElo(+$('elo').value));
 
 // ---------- game state ----------
-let set = { elo: 1500, col: 'w', time: '5+3', pace: 'human', style: 'none' };
-let g, me, flip, fens, clk, inc, timed, over, last, lost, drawAsked, seen, token = 0, sel = null;
+let set = structuredClone(DEF);
+let g, me, flip, fens, clk, inc, timed, over, last, lost, drawAsked, seen, token = 0, view = 'home';
+const isUCI = () => !!UCI[set.who], gm = () => isGM(set.who) ? set.who : null, style = () => STY[gm()];
 
 function start(s) {
   token++;
@@ -187,17 +577,31 @@ function start(s) {
   me = set.col === 'r' ? (R() < .5 ? 'w' : 'b') : set.col; flip = me === 'b';
   const t = TIMES.find(t => t[0] === set.time) || TIMES[2];
   timed = t[1] > 0; clk = { w: t[1] * 1000, b: t[1] * 1000 }; inc = t[2] * 1000;
-  over = null; last = null; lost = 0; drawAsked = -9; seen = null; sel = null;
-  if (style()) getBook(set.style);
+  over = null; last = null; lost = 0; drawAsked = -9; seen = null; board.reset();
+  if (gm()) getBook(gm());
+  stopAll();
+  if (isUCI()) { opp().newGame().catch(() => {}); wake(opp()); }
+  if (checked()) { SF.newGame().catch(() => {}); wake(SF); }
+  $('cardH').textContent = 'About ' + nameOf(set.who); $('card').innerHTML = card(set.who) + (pers() ? `<p class="pl">Personality: ${pers().name}</p><ul><li>${pers().about}</li></ul>` : '');
+  $('oppAv').className = 'av ' + tone(set.who); $('oppAv').textContent = mono(set.who);
+  if (!isUCI() && maia.failed) fail(maia.failed); else mood(ready() ? 'Ready' : isUCI() ? 'Starting ' + opp().name : 'Setting up');
   say(me === 'w' ? "You're White. Make a move." : "You're Black. It moves first.");
-  face(.5); all(); save(); turn();
+  all(); save(); turn();
 }
 const state = () => ({ set, me, flip, moves: g.history(), clk, over, lost });
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state())); } catch {} }
+// Games saved before the Human and Engine sections have style: 'none' or a famous player's id instead of who.
+function migrate(s) {
+  s = { ...DEF, ...s, mem: { ...DEF.mem, ...s.mem } };
+  if ('style' in s) { if (s.who === DEF.who) s.who = isGM(s.style) ? s.style : 'maia'; delete s.style; }
+  if (!ENGINES[s.who] && !isGM(s.who)) s.who = 'maia';
+  if (ENGINES[s.who]) { s.mem.eng = s.who; s.mem[s.who] = s.elo; } else s.mem.gm = s.who;
+  return s;
+}
 function restore(d) {
   if (!d || !d.set || !Array.isArray(d.moves)) return false;
   try {
-    start(d.set); token++;
+    start(migrate(d.set)); token++; stopAll();
     for (const m of d.moves) { last = g.move(m); fens.push(g.fen()); }
     me = d.me; flip = d.flip; clk = d.clk; over = d.over; lost = d.lost || 0;
     say(over || (g.turn() === me ? 'Your move.' : 'Its move.'));
@@ -207,102 +611,17 @@ function restore(d) {
 const say = t => { $('say').textContent = t; };
 
 // ---------- board ----------
-const board = $('board'), files = 'abcdefgh', NAMES = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
-const xy = s => { const f = files.indexOf(s[0]), r = s[1] - 1; return flip ? [7 - f, r] : [f, 7 - r]; };
-const at = (x, y) => flip ? files[7 - x] + (y + 1) : files[x] + (8 - y);
-const promo = document.createElement('div'); promo.className = 'promo'; promo.hidden = true;
-const sqs = [], pcs = new Map(); // square -> piece element
-for (let i = 0; i < 64; i++) {
-  const b = document.createElement('button'); b.type = 'button';
-  b.className = 'sq' + ((i % 8 + (i >> 3)) % 2 ? ' d' : ''); board.append(b); sqs.push(b);
-  b.addEventListener('click', e => { if (e.detail === 0) tap(b.dataset.s); }); // keyboard
-}
-board.append(promo);
-
-function squares() {
-  const dests = sel ? g.moves({ square: sel, verbose: true }) : [], chk = g.inCheck() && g.board().flat().find(p => p && p.type === 'k' && p.color === g.turn())?.square;
-  sqs.forEach((b, i) => {
-    const x = i % 8, y = i >> 3, s = at(x, y), p = g.get(s), c = b.classList, d = dests.find(m => m.to === s);
-    b.dataset.s = s; b.setAttribute('aria-label', s + (p ? `, ${p.color === 'w' ? 'white' : 'black'} ${NAMES[p.type]}` : ''));
-    b.innerHTML = (x === 0 ? `<i class="r">${s[1]}</i>` : '') + (y === 7 ? `<i class="f">${s[0]}</i>` : '');
-    c.toggle('last', !!last && (s === last.from || s === last.to)); c.toggle('sel', s === sel);
-    c.toggle('to', !!d); c.toggle('x', !!d && !!(p || d.isEnPassant())); c.toggle('chk', s === chk);
-  });
-}
-const put = (el, s) => { const [x, y] = xy(s); el.style.transform = `translate(${x * 100}%,${y * 100}%)`; };
-function pieces(mv) {
-  if (mv) { // keep elements so they slide
-    const cap = mv.isEnPassant() ? mv.to[0] + mv.from[1] : mv.to;
-    if (mv.captured) { pcs.get(cap)?.remove(); pcs.delete(cap); }
-    const go = (a, b) => { const e = pcs.get(a); pcs.delete(a); pcs.set(b, e); put(e, b); return e; };
-    const e = go(mv.from, mv.to);
-    if (mv.promotion) e.className = `pc ${mv.color}${mv.promotion}`;
-    const r = mv.from[1];
-    if (mv.isKingsideCastle()) go('h' + r, 'f' + r);
-    if (mv.isQueensideCastle()) go('a' + r, 'd' + r);
-    return;
-  }
-  pcs.forEach(e => e.remove()); pcs.clear();
-  for (const p of g.board().flat()) if (p) {
-    const e = document.createElement('div'); e.className = `pc ${p.color}${p.type}`; put(e, p.square); board.append(e); pcs.set(p.square, e);
-  }
-}
-function all() { pieces(); squares(); info(); clocks(); }
-
 const mine = () => !over && g.turn() === me;
-function tap(s) {
-  if (!mine() || !promo.hidden) return;
-  const p = g.get(s);
-  if (sel && sel !== s && tryMove(sel, s)) return;
-  sel = p && p.color === me && sel !== s ? s : null; squares();
-}
-function tryMove(a, b) {
-  const ms = g.moves({ square: a, verbose: true }).filter(m => m.to === b);
-  if (!ms.length) return false;
-  if (ms[0].promotion) {
-    promo.innerHTML = '<div>' + [...'qrbn'].map(t => `<button type="button" id="pr-${t}" aria-label="Promote to ${NAMES[t]}"><span class="pc ${me}${t}"></span></button>`).join('') + '</div>';
-    promo.hidden = false;
-    for (const t of 'qrbn') $('pr-' + t).onclick = () => { promo.hidden = true; play({ from: a, to: b, promotion: t }); };
-    $('pr-q').focus({ preventScroll: true });
-  } else play({ from: a, to: b });
-  return true;
-}
-let drag = null;
-const hit = e => { const r = board.getBoundingClientRect(), x = Math.floor((e.clientX - r.left) / r.width * 8), y = Math.floor((e.clientY - r.top) / r.height * 8); return x < 0 || y < 0 || x > 7 || y > 7 ? null : at(x, y); };
-board.addEventListener('pointerdown', e => {
-  if (!promo.hidden) { if (e.target === promo) { promo.hidden = true; pieces(); } return; }
-  if (e.button || !mine()) return;
-  const s = hit(e), p = s && g.get(s);
-  if (p && p.color === me) {
-    drag = { s, el: pcs.get(s), x: e.clientX, y: e.clientY, was: sel === s, on: false };
-    sel = s; squares();
-    try { board.setPointerCapture(e.pointerId); } catch {}
-  } else if (s) tap(s);
-});
-board.addEventListener('pointermove', e => {
-  if (!drag) return;
-  if (!drag.on && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
-  drag.on = true; drag.el.classList.add('drag');
-  const r = board.getBoundingClientRect(), q = r.width / 8;
-  drag.el.style.transform = `translate(${e.clientX - r.left - q / 2}px,${e.clientY - r.top - q * (e.pointerType === 'touch' ? .95 : .5)}px) scale(${e.pointerType === 'touch' ? 1.35 : 1.1})`;
-});
-const drop = e => {
-  if (!drag) return;
-  const d = drag; drag = null; d.el.classList.remove('drag');
-  if (!d.on) { if (d.was) { sel = null; squares(); } return; }
-  const s = e.type === 'pointerup' && hit(e);
-  if (mine() && s && s !== d.s && tryMove(d.s, s)) { if (!promo.hidden) put(d.el, s); return; }
-  put(d.el, pcs.get(d.s) === d.el ? d.s : s || d.s);
-};
-board.addEventListener('pointerup', drop); board.addEventListener('pointercancel', drop);
+const board = makeBoard($('board'), { state: () => ({ g, flip, last }), canMove: mine, onMove: m => play(m) });
+function all() { board.draw(); info(); clocks(); }
 
 // ---------- moves, clocks, ending ----------
 function play(m) {
   const who = g.turn(); tick();
   if (over) return;
-  last = g.move(m); fens.push(g.fen()); sel = null;
+  last = g.move(m); fens.push(g.fen());
   if (timed && fens.length > 3) clk[who] += inc;
-  pieces(last); squares(); info(); clocks();
+  board.moved(last); info(); clocks();
   if (g.isCheckmate()) end(who === me ? 'Checkmate. You won!' : 'Checkmate. You lost.', who);
   else if (g.isStalemate()) end('Stalemate. A draw.');
   else if (g.isInsufficientMaterial()) end('Not enough pieces left to win. A draw.');
@@ -313,17 +632,18 @@ function play(m) {
 }
 function end(text, winner) {
   token++; over = text; g.setHeader('Result', winner ? (winner === 'w' ? '1-0' : '0-1') : '1/2-1/2');
-  say(text); thinking(false); face(winner ? (winner === me ? .05 : .95) : .5); mood(winner === me ? 'Good game!' : 'Good game'); sel = null; squares(); clocks(); buttons(); save();
+  stopAll();
+  say(text); thinking(false); mood(winner === me ? 'Good game!' : 'Good game'); board.reset(); board.squares(); clocks(); buttons(); save();
 }
 const fmt = ms => { const s = Math.max(0, ms) / 1000; return s < 10 ? s.toFixed(1) : `${Math.floor(Math.ceil(s) / 60)}:${String(Math.ceil(s) % 60).padStart(2, '0')}`; };
 let stamp = performance.now();
 const loneKing = c => g.board().flat().filter(p => p && p.color === c).length === 1;
 function tick() {
   const now = performance.now(), dt = now - stamp; stamp = now;
-  if (!timed || over || fens.length < 3 || !ready) return; // clocks start after each side has moved
+  if (!timed || over || fens.length < 3 || !ready() || view !== 'play') return; // clocks start after each side has moved, and wait during Analysis
   const c = g.turn(); clk[c] -= dt;
   if (clk[c] <= 0) {
-    clk[c] = 0; promo.hidden = true;
+    clk[c] = 0; board.reset();
     if (loneKing(other(c))) end('Time ran out, but there was nothing left to win with. A draw.');
     else end(c === me ? 'You ran out of time.' : 'It ran out of time. You won!', other(c));
   }
@@ -336,37 +656,28 @@ function clocks() {
 }
 setInterval(() => { tick(); if (timed && !over) clocks(); }, 100);
 
-// ---------- the engine worker ----------
-let ready = false, worker, jobs = new Map(), jid = 0;
-function boot() {
-  worker = new Worker('./engine.js', { type: 'module' });
-  worker.onmessage = ({ data: d }) => {
-    if (d.progress !== undefined && !ready) mood(`Sitting down, ${Math.round(d.progress * 100)}%`);
-    if (d.ready) { ready = true; stamp = performance.now(); mood('Ready'); turn(); }
-    if (d.id) { const j = jobs.get(d.id); jobs.delete(d.id); d.error ? j.no(new Error(d.error)) : j.ok(d); }
-    else if (d.error) fail(d.error);
-  };
-  worker.onerror = e => fail(e.message || 'worker');
+// ---------- the engines ----------
+// Maia-3 runs in its own worker (brain.js), loaded at start because the famous players need it too.
+// Stockfish loads when first needed: to play it, or to check a famous player's choices. The other engines, only to play them.
+const SF = new Engine(); // their own, apart from the ones in Match and Analysis
+const PLAY = { stockfish: SF, patricia: new Engine('patricia'), rodent: new Engine('rodent'), lozza: new Engine('lozza') };
+const opp = () => PLAY[set.who], stopAll = () => { for (const E of Object.values(PLAY)) E.stop(); };
+const full = () => playsAt(set.who, set.elo) === 9999, pers = () => set.who === 'rodent' ? persona(set.pers) : null;
+const ready = () => isUCI() ? opp().ready : maia.ready;
+maia.addEventListener('progress', e => { if (!maia.ready && !isUCI()) mood(`Sitting down, ${Math.round(e.detail * 100)}%`); });
+maia.addEventListener('ready', () => { if (!isUCI()) { stamp = performance.now(); mood('Ready'); turn(); } });
+maia.addEventListener('fail', e => { if (!isUCI()) fail(e.detail); });
+function wake(E) {
+  E.waking ||= E.load().then(() => { E.ready = true; if (opp() === E) { stamp = performance.now(); mood('Ready'); turn(); } },
+    e => { E.waking = null; if (opp() === E) fail(e.message); });
 }
 function fail(m) { console.error(m); mood("Couldn't load"); say('The opponent failed to load. Reload the page to try again.'); }
-const ask = (fens, legal, elo) => new Promise((ok, no) => { const id = ++jid; jobs.set(id, { ok, no }); worker.postMessage({ id, fens, legal, elo }); });
+const uci = () => g.history({ verbose: true }).map(m => m.lan);
+const checked = () => !!gm() && strictness(set.elo)[0] > 0; // from 1600 up, Stockfish checks a famous player's choices
 
 // ---------- acting like a person ----------
-// [rating, temperature, cutoff], tuned so its serious mistakes are as common as real players' at that rating.
-const WARM = [[600, 1.15, 0], [1300, 1.1, 0], [1500, 1, .03], [1700, .95, .03], [1900, .65, .05], [2150, .5, .05], [2600, .5, .05]];
-function warmth(e, ply) {
-  if (ply < 10) return [1, .03]; // openings stay varied
-  let i = 1; while (i < WARM.length - 1 && e > WARM[i][0]) i++;
-  const [a, t, c] = WARM[i - 1], [b, u, d] = WARM[i], k = clamp((e - a) / (b - a), 0, 1);
-  return [t + (u - t) * k, c + (d - c) * k];
-}
+// How sure and how loose its choices are (warmth, choose) lives in brain.js, shared with Match.
 const gauss = () => Math.sqrt(-2 * Math.log(1 - R())) * Math.cos(2 * Math.PI * R());
-function choose(p, T, cut = 0) {
-  const floor = cut * Math.max(...p), w = p.map(x => x < floor ? 0 : Math.pow(x, 1 / T)), s = w.reduce((a, b) => a + b, 0);
-  let r = R() * s;
-  for (let i = 0; i < w.length; i++) if (w[i] && (r -= w[i]) <= 0) return i;
-  return p.indexOf(Math.max(...p));
-}
 // Quick on book moves, recaptures and obvious replies; slow when several moves look good.
 function ponder(p, i, v, left) {
   const top = Math.max(...p), ply = fens.length - 1, H = -p.reduce((a, x) => a + (x > 1e-9 ? x * Math.log(x) : 0), 0);
@@ -382,66 +693,86 @@ function ponder(p, i, v, left) {
   return clamp(t, 350 + R() * 350, timed ? Math.max(400, Math.min(L * .12, 45000)) : 14000);
 }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let glance;
-function thinking(on, ms, p) {
-  clearInterval(glance); $('opp').classList.toggle('thinks', !!on);
-  if (!on) { $('pup').style.transform = ''; return; }
-  const step = () => { const r = R(); r < .08 ? look(0, -1) : lookAt(ms[choose(p, 1.3)][R() < .4 ? 'from' : 'to']); };
-  step(); glance = setInterval(step, 620);
-}
-const look = (x, y) => { $('pup').style.transform = `translate(${x * 5.5}px,${y * 5}px)`; };
-const lookAt = s => { const [x, y] = xy(s); look(clamp((x - 3.5) / 3.5, -1, 1), .35 + y / 7 * .65); };
+const thinking = on => { $('opp').classList.toggle('thinks', !!on); };
 const mood = t => { $('mood').textContent = t; };
-function face(win) { // its own chances, 0 to 1
-  const w = clamp((win - .5) * 2, -1, 1);
-  $('mouth').setAttribute('d', `M109 ${106 - w * 2}q11 ${5 + w * 9} 22 0`);
-  $('brL').style.transform = `translateY(${-Math.max(0, w) * 3}px) rotate(${w < 0 ? w * 14 : 0}deg)`; $('brR').style.transform = `translateY(${-Math.max(0, w) * 3}px) rotate(${w < 0 ? -w * 14 : 0}deg)`;
-}
-$('brL').style.transformOrigin = '101px 56px'; $('brR').style.transformOrigin = '139px 56px';
-setInterval(() => { $('opp').classList.add('blink'); setTimeout(() => $('opp').classList.remove('blink'), 130); }, 3700);
 
 async function turn() {
   buttons();
-  if (over || !ready || g.turn() === me) { thinking(false); if (!over && ready) { if (last) lookAt(last.to); mood('Waiting for you'); } return; }
-  const my = ++token, t0 = performance.now(), it = other(me), ms = g.moves({ verbose: true });
+  if (over || !ready() || g.turn() === me) { thinking(false); if (!over && ready()) mood('Waiting for you'); return; }
+  const my = ++token, t0 = performance.now(), it = other(me), ms = g.moves({ verbose: true }), legal = ms.map(m => m.lan);
   mood('Thinking'); say('Its move.');
+  if (isUCI()) return engine(my, t0, it, ms);
   // Under 20 seconds people play worse: lower rating, looser choice.
-  const rush = timed ? clamp(1 - clk[it] / 20000, 0, 1) : 0, elo = Math.max(600, set.elo - 400 * rush);
+  const rush = timed ? clamp(1 - clk[it] / 20000, 0, 1) : 0, elo = Math.max(600, set.elo - 400 * rush), id = gm();
   let out;
-  try { out = await ask(fens.slice(-8), ms.map(m => m.lan), elo); } catch (e) { if (my === token) fail(e.message); return; }
-  const st = style(), was = last ? last.lan : '';
-  if (st) await getBook(set.style);
+  try { out = await ask(fens.slice(-8), legal, elo); } catch (e) { if (my === token) fail(e.message); return; }
+  if (id) await getBook(id);
   if (my !== token) return;
-  const book = st && fromBook(ms);
-  if (book) { out.probs = ms.map(() => 0); for (const [j, n] of book.l) out.probs[j] = n / book.n; }
-  else if (st) out.probs = restyle(fens.at(-1), was, ms.map(m => m.lan), out.probs, st.w);
-  const win = out.wdl[2] + out.wdl[1] / 2, [T, cut] = warmth(elo, fens.length - 1), i = book ? choose(out.probs, 1) : choose(out.probs, T + .15 * rush, cut), m = ms[i];
-  face(win); if (rush > .3) mood('In a hurry'); else if (win < .2) mood('In trouble'); else if (win > .85) mood('Liking this');
-  const wait = ponder(out.probs, i, m, clk[it]) * (book ? .4 : 1);
-  thinking(true, ms, out.probs);
+  // A famous player: their book move if they know the position, else Maia-3 tilted by their style.
+  const book = id && fromBook(id, set.elo, fens.length - 1, fens.at(-1), legal), st = id && !book ? styled(id, fens.at(-1), last ? last.lan : '', legal, out.probs) : null;
+  let p = st ? st.p : out.probs;
+  if (book) { p = legal.map(() => 0); for (const [j, n] of book.l) p[j] = n / book.n; }
+  // How long to think comes first, from its likeliest move, so Stockfish can check the choices meanwhile.
+  const top = p.indexOf(Math.max(...p)), wait = ponder(p, top, ms[top], clk[it]) * (book ? .4 : 1);
+  thinking(true);
+  let chk = null;
+  if (st && checked()) {
+    try { chk = await check({ sf: SF, moves: uci(), legal, p, pb: st.pb, x: st.x, elo, sharp: sharpness(id), ms: clamp(wait * .85 - (performance.now() - t0), 150, 4000) }); } catch {}
+    if (my !== token || over) return;
+    if (chk) p = chk.p;
+  }
+  const win = out.wdl[2] + out.wdl[1] / 2, [T, cut] = warmth(elo, fens.length - 1), i = book ? choose(p, 1) : choose(p, T + .15 * rush, cut), m = ms[i];
+  if (rush > .3) mood('In a hurry'); else if (win < .2 || chk?.best <= -300) mood('In trouble'); else if (win > .85 || chk?.best >= 300) mood('Liking this');
   // Gives up after several hopeless turns; stronger players sooner.
-  lost = win < .08 ? lost + 1 : 0;
+  lost = win < .08 || chk?.best <= -600 ? lost + 1 : 0;
   const quits = lost > 2 && fens.length > 24 && !(timed && clk[me] < 15000) && R() < clamp((set.elo - 500) / 3500, .05, .5);
   await sleep(Math.max(0, wait - (performance.now() - t0)));
   if (my !== token || over) return;
   thinking(false);
   if (quits) return end('It resigned. You won!', me);
-  const rank = out.probs.map((p, j) => [ms[j].san, p, j === i]).sort((a, b) => b[1] - a[1]);
-  seen = { rank: rank.filter(r => !book || r[1] > 0).slice(0, 5), mine: rank.find(r => r[2]), elo: Math.round(elo / 50) * 50, who: st?.name, short: st?.label, book: book && [book.l.find(x => x[0] === i)[1], book.n] };
-  if (!seen.rank.includes(seen.mine)) seen.rank[Math.min(4, seen.rank.length)] = seen.mine;
+  seen = weighed({ id, ms, legal, p, i, st, book, chk, elo });
+  play(m);
+}
+// An engine thinks for a share of its clock, like an engine would, then plays its move.
+async function engine(my, t0, it, ms) {
+  const think = set.pace === 'fast' ? 300 : !timed ? 900 + R() * 1400 : clamp(clk[it] / 32 + inc * .8, 300, 7000) * (.7 + R() * .6);
+  thinking(true);
+  let r; try { r = await opp().search({ moves: uci(), elo: set.elo, ms: think, multipv: 3, persona: pers()?.id }); } catch (e) { if (my === token) fail(e.message); return; }
+  if (my !== token || over) return;
+  const m = ms.find(x => x.lan === r.best) || ms[0], s = score(r.lines[0]);
+  if (s >= 300) mood('Winning'); else if (s <= -300) mood('In trouble');
+  lost = s <= -600 ? lost + 1 : 0; // resigns once it has seen itself lost for several turns
+  const quits = lost > 3 && fens.length > 30 && !(timed && clk[me] < 15000);
+  await sleep(Math.max(0, 350 - (performance.now() - t0)));
+  if (my !== token || over) return;
+  thinking(false);
+  if (quits) return end('It resigned. You won!', me);
+  const ranked = [...r.lines].sort((a, b) => score(b) - score(a)), lines = ranked.slice(0, 3), mineLine = ranked.find(l => l.pv[0] === m.lan);
+  if (mineLine && !lines.includes(mineLine)) lines.push(mineLine);
+  seen = { sf: true, mine: m.san, depth: r.depth, best: !ranked.length || (!!mineLine && score(ranked[0]) - score(mineLine) < 30), lines: lines.map(l => ({ l, san: sans(g.fen(), l.pv) })) };
   play(m);
 }
 
 // ---------- side panel ----------
-const pct = p => p < .01 ? '<1%' : Math.round(p * 100) + '%';
+// Why it chose its move (explain) and the moves it weighed (rowsHtml, linesHtml) are worded in brain.js, shared with Match.
 function info() {
-  $('rate').textContent = style() ? style().label + ' style' : set.elo; $('lvl').textContent = style() ? `Rated ${set.elo}` : '';
+  const e = ENGINES[set.who];
+  $('rate').textContent = nameOf(set.who);
+  $('lvl').textContent = isUCI() ? (full() ? 'Engine · full strength' : `Engine · strength ${set.elo}`) + (pers() ? ' · ' + pers().name : '') : e ? `Engine · plays like a ${set.elo} player` : `${group(set.who).one} · plays at ${set.elo} here`;
   const h = g.history();
   $('moves').innerHTML = h.length ? h.map((m, i) => i % 2 ? `<span>${m}</span>` : `<b>${i / 2 + 1}.</b><span>${m}</span>`).join('') : '<span>None yet.</span>';
   $('moves').scrollTop = 1e6;
-  $('why').textContent = seen ? seen.book ? `It played ${seen.mine[0]}, an opening move ${seen.who} chose in ${seen.book[0]} of ${seen.book[1]} games that reached this position.`
-    : seen.who ? `It played ${seen.mine[0]}. In ${seen.short}'s style, it gave this move a ${pct(seen.mine[1])} chance.` : `It played ${seen.mine[0]}. It expects ${pct(seen.mine[1])} of ${seen.elo} players to choose that here.` : "After it moves, you'll see the moves it had in mind and how likely each one was.";
-  $('think').innerHTML = seen ? seen.rank.map(([s, p, k]) => `<div class="mv${k ? ' me' : ''}"><div>${s}</div><span><i style="width:${Math.max(1, p * 100)}%"></i></span><em>${pct(p)}</em></div>`).join('') : '';
+  if (seen?.sf) {
+    $('why').textContent = `It played ${seen.mine}` + (seen.depth < 64 ? ` after searching to depth ${seen.depth}.` : '.') + (seen.best || full() ? '' : ' At this strength it sometimes passes over its best move on purpose.');
+    $('think').innerHTML = linesHtml(seen.lines, seen.mine);
+  } else if (seen) {
+    $('why').textContent = seen.who ? explain(seen) : `It played ${seen.mine.san}. It expects ${pct(seen.mine.p)} of ${seen.elo} players to choose that here.`;
+    $('think').innerHTML = rowsHtml(seen);
+  } else {
+    $('why').textContent = isUCI() ? "After it moves, you'll see the lines it looked at and how it scored them."
+      : gm() ? "After it moves, you'll see the moves it weighed, what its style added, and what Stockfish thought." : "After it moves, you'll see the moves it had in mind and how likely each one was.";
+    $('think').innerHTML = '';
+  }
   buttons();
 }
 function buttons() {
@@ -454,20 +785,32 @@ $('quit').onclick = () => {
   sure = 0; $('quit').textContent = 'Resign'; end('You resigned.', other(me));
 };
 $('back').onclick = () => {
-  token++; over = null; seen = null; sel = null; promo.hidden = true; lost = 0; thinking(false);
+  if (view !== 'play') return; // the Mac menu's Take Back presses this from any section
+  token++; over = null; seen = null; board.reset(); lost = 0; thinking(false);
+  stopAll();
   do { g.undo(); fens.pop(); } while (g.turn() !== me && fens.length > 1);
   if (timed) for (const c of 'wb') clk[c] = Math.max(clk[c], 15000);
   last = g.history({ verbose: true }).at(-1) || null; say('Taken back. Your move.'); all(); save(); turn();
 };
+// It takes a draw when it is worse, or when the game is level and long.
 $('draw').onclick = async () => {
   if (fens.length - drawAsked < 8) return say('You just asked. Play on a bit first.');
+  if (!ready()) return;
   drawAsked = fens.length;
-  const ms = g.moves({ verbose: true }), my = token;
-  if (!ready) return;
-  let o; try { o = await ask(fens.slice(-8), ms.map(m => m.lan), set.elo); } catch { return; }
+  const my = token, flipSide = g.turn() === me; // scores come for the side to move; turn them into its own
+  let yes;
+  try {
+    if (isUCI()) {
+      const r = await opp().search({ moves: uci(), elo: 9999, ms: 400, persona: pers()?.id }), s = score(r.lines[0]) * (flipSide ? -1 : 1);
+      yes = s < -120 || (Math.abs(s) < 30 && fens.length > 60);
+    } else {
+      const ms = g.moves({ verbose: true }), o = await ask(fens.slice(-8), ms.map(m => m.lan), set.elo);
+      const w = o.wdl[2] + o.wdl[1] / 2, win = flipSide ? 1 - w : w;
+      yes = win < .42 || (o.wdl[1] > .3 && win < .6);
+    }
+  } catch { return; }
   if (over || (my !== token && g.turn() === me)) return;
-  const w = o.wdl[2] + o.wdl[1] / 2, win = g.turn() === me ? 1 - w : w;
-  if (fens.length > 20 && (win < .42 || (o.wdl[1] > .3 && win < .6))) end('It took the draw.'); else say('It said no to a draw.');
+  if (fens.length > 20 && yes) end('It took the draw.'); else say('It said no to a draw.');
 };
 // The native app's pages have no clipboard API, so fall back to copying a hidden selection.
 async function copy(text) {
@@ -476,27 +819,83 @@ async function copy(text) {
   t.select(); t.setSelectionRange(0, text.length);
   const ok = document.execCommand('copy'); t.remove(); return ok;
 }
-$('flip').onclick = () => { flip = !flip; all(); save(); };
+$('flip').onclick = () => { if (view === 'home') return; if (view !== 'play') return $(view === 'study' ? 'aFlip' : 'mFlip').click(); flip = !flip; all(); save(); }; // the Mac menu's Flip Board presses this
 $('pgn').onclick = async () => {
-  const bot = `Maia-3 as ${set.elo}${style() ? ', ' + style().label + ' style' : ''}`;
-  g.setHeader('Event', 'Casual game'); g.setHeader('White', me === 'w' ? 'You' : bot); g.setHeader('Black', me === 'b' ? 'You' : bot);
+  const bot = isUCI() ? `${opp().name}${pers() ? ' as ' + pers().name : ''}` + (full() ? '' : ` (strength ${set.elo})`) : gm() ? `Maia-3, ${style().label} style (${set.elo})` : `Maia-3 (${set.elo})`;
+  g.setHeader('Event', 'Casual game'); g.setHeader('Site', 'Chess Ai0'); g.setHeader('White', me === 'w' ? 'You' : bot); g.setHeader('Black', me === 'b' ? 'You' : bot);
   $('pgn').textContent = await copy(g.pgn()) ? 'Copied' : 'Copy blocked';
   setTimeout(() => $('pgn').textContent = 'Copy PGN', 1600);
 };
-$('elo').oninput = () => { $('eloOut').textContent = $('elo').value; };
-$('new').onclick = () => {
-  $('elo').value = set.elo; $('eloOut').textContent = set.elo;
-  for (const [n, v] of [['sty', STY[set.style] ? set.style : 'none'], ['col', set.col], ['time', set.time], ['pace', set.pace]]) document.querySelector(`input[name=${n}][value="${v}"]`).checked = true;
-  $('os').dataset.on = style() ? '1' : ''; about(); $('dlg').returnValue = ''; $('dlg').showModal(); $('dlg').scrollTop = 0;
-};
+$('new').onclick = () => { if (view === 'match') $('mNew').click(); else openNew(); }; // the Mac menu's New Game presses this too
+// The new-game dialog, with the last opponent picked, or who.
+function openNew(who = set.who) {
+  dm = { ...DEF.mem, ...set.mem };
+  showSide(ENGINES[who] ? 'engine' : 'human'); select(who); if (who === set.who) setElo(set.elo);
+  setPers(dm.pers);
+  for (const [n, v] of [['col', set.col], ['time', set.time], ['pace', set.pace]]) document.querySelector(`input[name=${n}][value="${v}"]`).checked = true;
+  $('dlg').returnValue = ''; $('dlg').showModal(); $('dlg').scrollTop = 0;
+}
 $('dlg').addEventListener('close', () => {
   if ($('dlg').returnValue !== 'go') return;
-  start({ elo: +$('elo').value, col: pick('col'), time: pick('time'), pace: pick('pace'), style: pick('sty') });
+  go('play');
+  start({ who: pick('who'), elo: chosenElo, col: pick('col'), time: pick('time'), pace: pick('pace'), pers: dm.pers, mem: { ...dm } });
 });
+
+// ---------- the home page, Play, Match and Analysis ----------
+// The app opens on the home page. Each section has its own address (#play, #match, #analysis), so the back button
+// and a reload keep your place.
+const VIEWS = ['play', 'match', 'study'], HASH = { play: '#play', match: '#match', study: '#analysis' };
+const fromHash = () => Object.keys(HASH).find(v => HASH[v] === location.hash) || 'home';
+function showView(v) {
+  if (v === view) return;
+  view = v; $('home').hidden = v !== 'home'; $('tabs').hidden = v === 'home';
+  for (const t of VIEWS) { $(t).hidden = t !== v; $('tab-' + t).setAttribute('aria-selected', t === v); $('tab-' + t).tabIndex = t === v ? 0 : -1; }
+  stamp = performance.now(); showAnalysis(v === 'study'); showMatch(v === 'match'); showTraining(v === 'home');
+  if (v === 'play') all();
+  if (v === 'home') home();
+  scrollTo(0, 0);
+}
+function go(v) {
+  if (v === view) return;
+  history.pushState(null, '', HASH[v] || location.pathname + location.search);
+  showView(v);
+}
+addEventListener('popstate', () => showView(fromHash()));
+for (const t of VIEWS) $('tab-' + t).onclick = () => go(t);
+$('tabs').addEventListener('keydown', e => {
+  if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+  e.stopPropagation(); // the arrow keys also step through moves in Match and Analysis; here they only switch sections
+  const v = VIEWS[(VIEWS.indexOf(view) + (e.key === 'ArrowRight' ? 1 : VIEWS.length - 1)) % VIEWS.length]; go(v); $('tab-' + v).focus();
+});
+$('toHome').onclick = e => { e.preventDefault(); go('home'); };
+$('study1').onclick = () => { loadGame(uci()); go('study'); };
+initAnalysis({ copy, game: uci });
+initMatch({ copy, analyse: (list, at) => { loadGame(list, at); go('study'); } });
+initTraining();
+
+// What each section holds right now, and everyone you can play.
+function home() {
+  const n = g.history().length, on = n > 0 && !over;
+  $('playNow').textContent = on ? `Your game against ${nameOf(set.who)}, at move ${(n >> 1) + 1}.` : n ? `Last game, against ${nameOf(set.who)}: ${over}` : '';
+  $('hPlay').textContent = on ? 'Continue' : 'New game'; $('hNew').hidden = !on;
+  $('matchNow').textContent = matchSummary();
+  $('studyNow').textContent = studySummary();
+}
+$('hPlay').onclick = () => g.history().length && !over ? go('play') : openNew();
+$('hNew').onclick = () => openNew();
+$('hMatch').onclick = () => go('match');
+$('hStudy').onclick = () => go('study');
+const chip = id => `<button type="button" class="chip ${tone(id)}" data-who="${id}">${av(id)}<span><b>${ENGINES[id] ? ENGINES[id].name : STY[id].label}</b><small>${ENGINES[id] ? 'Engine' : PLAYERS[id].elo}</small></span></button>`;
+$('cast').innerHTML = GROUPS.map(gr => {
+  const ids = GMS.filter(id => PLAYERS[id].group === gr.id).sort((a, b) => PLAYERS[b].elo - PLAYERS[a].elo);
+  return `<div class="g-${gr.id}"><p class="grp">${icon(gr.id)}<b>${gr.name}</b><span>${gr.about}</span></p><div class="chips">${ids.map(chip).join('')}</div></div>`;
+}).join('') + `<div style="--c:#38bdf8"><p class="grp"><b>Engines</b><span>the strongest there is, the boldest, one with personalities, one that taught itself, and one that plays like people</span></p><div class="chips">${Object.keys(ENGINES).map(chip).join('')}</div></div>`;
+$('cast').addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) openNew(b.dataset.who); });
 
 // ---------- go ----------
 let saved = null; try { saved = JSON.parse(localStorage.getItem(KEY)); } catch {} // read before start() overwrites it
-start(); boot();
+start(); bootMaia();
 if (location.protocol === 'https:' || location.hostname === 'localhost') navigator.serviceWorker?.register('./sw.js').catch(() => {}); // offline when hosted on the web
 if (!restore(saved)) start();
+showView(fromHash()); if (view === 'home') { home(); showTraining(true); } // the home page first, unless the address names a section
 </script></body></html>

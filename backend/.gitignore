@@ -1,0 +1,4 @@
+# The game base, training files and trained styles, and the training tools: all made on your Mac, never committed.
+data/
+.venv/
+__pycache__/

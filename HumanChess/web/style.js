@@ -4,7 +4,7 @@
 export const TRAITS = ['logp', 'top', 'logpEnd', 'capture', 'recapture', 'captureEnd', 'check', 'offerPawn', 'offerPiece', 'trade', 'queenTrade',
   'pawn', 'pawnEnd', 'pawnFar', 'storm', 'rookPawn', 'loosen', 'short', 'long', 'kingEarly', 'kingLate', 'knight', 'bishop', 'rook', 'queen',
   'back', 'forward', 'dist', 'attack', 'exposed', 'active', 'restrict', 'centre', 'rim', 'bxn', 'nxb', 'badPawns', 'spoil', 'openFile',
-  'threat', 'rescue', 'passer', 'outpost', 'tradeAhead'];
+  'threat', 'rescue', 'passer', 'outpost', 'tradeAhead', 'exchangeSac', 'quiet'];
 const K = TRAITS.length, VAL = [0, 1, 3, 3, 5, 9, 100], LET = ' pnbrqk';
 const N = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, -1], [-2, 1], [-1, 2]];
 const B = [[1, 1], [1, -1], [-1, 1], [-1, -1]], R = [[1, 0], [-1, 0], [0, 1], [0, -1]], Q = [...B, ...R];
@@ -61,7 +61,7 @@ export function describe(fen, last, legal, logp) {
   const [b, c] = parse(fen), m0 = scan(b), out = new Float32Array(legal.length * K);
   let pieces = 0, mat = 0;
   for (const p of b) { const a = Math.abs(p); if (a > 1 && a < 6) pieces += VAL[a]; if (a < 6) mat += Math.sign(p) * c * VAL[a]; }
-  const ph = Math.min(1, pieces / 62), end = 1 - ph, opp = m0.king[-c], own = m0.king[c], a0 = ring(m0, c), e0 = ring(m0, -c), h0 = hanging(b, m0, c), w0 = weak(b, c), z0 = weak(b, -c);
+  const ph = Math.min(1, pieces / 62), end = 1 - ph, opp = m0.king[-c], own = m0.king[c], a0 = ring(m0, c), e0 = ring(m0, -c), h0 = hanging(b, m0, c), t0 = hanging(b, m0, -c), w0 = weak(b, c), z0 = weak(b, -c);
   const best = logp.indexOf(Math.max(...logp));
   legal.forEach((u, i) => {
     const x = {}, s = sq(u), t = sq(u.slice(2)), p = Math.abs(b[s]), n = b.slice(), f = t & 7, r0 = s >> 3, r1 = t >> 3, rel = c > 0 ? r1 : 7 - r1, up = (r1 - r0) * c;
@@ -71,8 +71,8 @@ export function describe(fen, last, legal, logp) {
     const castle = p === 6 && Math.abs(f - (s & 7)) === 2;
     if (castle) { const r = r0 * 8; if (f === 6) { n[r + 5] = n[r + 7]; n[r + 7] = 0; } else { n[r + 3] = n[r]; n[r] = 0; } }
     if (u[4]) n[t] = c * LET.indexOf(u[4]);
-    const m = scan(n), h = hanging(n, m, c), guarded = m.hit[-c][t].length > 0, trade = cap && guarded && VAL[cap] === VAL[p] && p > 1;
-    const offer = h - VAL[cap];
+    const m = scan(n), h = hanging(n, m, c), th = hanging(n, m, -c), guarded = m.hit[-c][t].length > 0, trade = cap && guarded && VAL[cap] === VAL[p] && p > 1;
+    const offer = h > h0 ? h - VAL[cap] : 0; // material it newly leaves en prise, less what it took
     x.logp = logp[i]; x.top = i === best; x.logpEnd = logp[i] * end;
     x.capture = cap > 0; x.recapture = cap && last && last.slice(2, 4) === u.slice(2, 4); x.captureEnd = cap ? end : 0;
     x.check = m.hit[c][opp].length > 0;
@@ -96,9 +96,11 @@ export function describe(fen, last, legal, logp) {
     x.bxn = p === 3 && cap === 2; x.nxb = p === 2 && cap === 3;
     x.badPawns = weak(n, c) - w0; x.spoil = weak(n, -c) - z0;
     if (p === 4) { let o = true; for (let r = 0; r < 8; r++) if (n[r * 8 + f] === c) o = false; x.openFile = o; }
-    x.threat = Math.min(9, hanging(n, m, -c)) / 3; x.rescue = Math.max(0, h0 - h) / 3;
+    x.threat = Math.min(9, th) / 3; x.rescue = Math.max(0, h0 - h) / 3;
     x.outpost = p === 2 && rel >= 4 && m.hit[c][t][0] === 1;
     x.tradeAhead = (trade || x.queenTrade) && mat >= 1;
+    x.exchangeSac = p === 4 && (cap === 2 || cap === 3) && guarded;
+    x.quiet = !cap && !x.check && !castle && x.attack <= 0 && th <= t0;
     TRAITS.forEach((k, j) => { out[i * K + j] = +x[k] || 0; });
   });
   return out;
@@ -110,6 +112,15 @@ export function restyle(fen, last, legal, probs, w) {
   const z = legal.map((_, i) => { let s = 0; for (let j = 0; j < K; j++) s += w[j] * x[i * K + j]; return s; });
   const m = Math.max(...z), e = z.map(v => Math.exp(v - m)), t = e.reduce((a, v) => a + v, 0);
   return e.map(v => v / t);
+}
+
+// The part of the game, for styles that differ by it: 2 endgame (at most 26 points of pieces left on the board, kings and
+// pawns aside, out of 62 at the start), else 0 opening (up to move 15) or 1 middlegame.
+export function phase(fen) {
+  const [place, , , , , move] = fen.split(' ');
+  let pieces = 0;
+  for (const c of place) pieces += { n: 3, b: 3, r: 5, q: 9 }[c.toLowerCase()] || 0;
+  return pieces <= 26 ? 2 : (+move || 1) <= 15 ? 0 : 1;
 }
 
 // Short key for a position, used by the opening book.

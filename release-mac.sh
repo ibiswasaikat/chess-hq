@@ -1,11 +1,11 @@
 #!/bin/bash
-# Builds a Human Chess.app that runs on both Apple Silicon and Intel Macs, and zips it for a GitHub release.
-# Output: dist/Human-Chess-mac.zip. Needs Apple's free Command Line Tools (or Xcode).
+# Builds a Chess Ai0.app that runs on both Apple Silicon and Intel Macs, and zips it for a GitHub release.
+# Output: dist/Chess-Ai0-mac.zip. Needs Apple's free Command Line Tools (or Xcode).
 set -euo pipefail
 cd "$(dirname "$0")"
 
 out=dist
-app="$out/Human Chess.app"
+app="$out/Chess Ai0.app"
 rm -rf "$out"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Resources"
 
@@ -22,5 +22,5 @@ cp -R HumanChess/web "$app/Contents/Resources/web"
 xattr -cr "$app"
 codesign --force --sign - "$app"   # ad-hoc signature: runs anywhere after "Open Anyway"
 
-ditto -c -k --keepParent "$app" "$out/Human-Chess-mac.zip"
-echo "Done: $out/Human-Chess-mac.zip"
+ditto -c -k --keepParent "$app" "$out/Chess-Ai0-mac.zip"
+echo "Done: $out/Chess-Ai0-mac.zip"

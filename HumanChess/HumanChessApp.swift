@@ -1,4 +1,4 @@
-// Human Chess for iPhone, iPad and Mac.
+// Chess Ai0 (All in 0ne) for iPhone, iPad and Mac.
 // The game itself is the `web` folder inside the app. This file shows it in a native window and works fully offline.
 
 import SwiftUI
@@ -26,11 +26,7 @@ final class Game: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
         // The page leaves room for the notch and home bar itself.
         view.scrollView.contentInsetAdjustmentBehavior = .never
         view.isOpaque = false
-        view.backgroundColor = UIColor { traits in
-            traits.userInterfaceStyle == .dark
-                ? UIColor(red: 0.141, green: 0.102, blue: 0.247, alpha: 1)
-                : UIColor(red: 0.969, green: 0.773, blue: 0.282, alpha: 1)
-        }
+        view.backgroundColor = UIColor(red: 0.043, green: 0.051, blue: 0.071, alpha: 1) // #0b0d12, the page's dark background
         #endif
         view.load(URLRequest(url: home))
         return view
@@ -93,7 +89,7 @@ struct GameView: UIViewRepresentable {
 struct HumanChessApp: App {
     var body: some Scene {
         #if os(macOS)
-        Window("Human Chess", id: "game") {
+        Window("Chess Ai0", id: "game") {
             GameView().frame(minWidth: 380, minHeight: 640)
         }
         .defaultSize(width: 1060, height: 840)

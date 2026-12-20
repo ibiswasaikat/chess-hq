@@ -1,0 +1,30 @@
+# Where each player's games come from. Their label and the name pattern for PGN Mentor files are in tools/styles/players.tsv.
+# key, then (tab-separated):
+#   PGN Mentor file: pgnmentor.com/players/<file>.zip, or - if it has none
+#   FIDE ID: finds their games in the Lichess broadcast database (- for players who no longer play in broadcast events).
+#     Checked against the database: a name alone would also catch others (there are several Anands and two Hou Yifans).
+#   Lichess name pattern: only for games without FIDE IDs (none before about 2022), and only where the name is unmistakable
+magnus	Carlsen	1503014	-
+vishy	Anand	5000017	-
+tal	Tal	-	-
+kasparov	Kasparov	-	-
+fischer	Fischer	-	-
+karpov	Karpov	-	-
+petrosian	Petrosian	-	-
+capablanca	Capablanca	-	-
+morphy	Morphy	-	-
+nakamura	Nakamura	2016192	-
+polgar	PolgarJ	-	-
+alekhine	Alekhine	-	-
+kramnik	Kramnik	-	-
+aronian	Aronian	13300474	-
+caruana	Caruana	2020009	-
+ding	Ding	8603677	-
+nepo	Nepomniachtchi	4168119	-
+hou	Hou	8602980	-
+vidit	-	5029465	Gujr?a?thi
+firouzja	Firouzja	12573981	-
+arjun	Erigaisi	35009192	-
+pragg	Praggnanandhaa	25059530	-
+gukesh	Gukesh	46616543	-
+sindarov	Sindarov	14205483	-
