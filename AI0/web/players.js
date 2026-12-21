@@ -78,7 +78,7 @@ export const PLAYERS = {
     more: ['Grandmaster at 15 in 1991, younger than Fischer', 'Peak rating 2735 in 2005, reaching world No. 8', 'Known for fearless attacking play'],
   },
   alekhine: {
-    name: 'Alexander Alekhine', from: 'Russia, later France · 1892–1946', title: 'World Champion 1927–1935 and 1937–1946', group: 'dynamo', elo: 2690,
+    name: 'Alexander Alekhine', from: 'Russia, later France · 1892–1946', title: 'World Champion 1927–1935 and 1937–1946', group: 'romantic', elo: 2690,
     more: ['The only champion to die holding the title', 'Rated 2690 in hindsight by Arpad Elo, who invented chess ratings', 'Known for deep, complicated attacks full of combinations'],
   },
   kramnik: {
@@ -232,5 +232,61 @@ export const PLAYERS = {
   humpy: {
     name: 'Koneru Humpy', from: 'India · born 1987', title: "Women's World Rapid Champion 2019 and 2024", group: 'technician', elo: 2623,
     more: ['Grandmaster at 15 in 2002, then the youngest woman ever', "Runner-up at the 2025 Women's World Cup", 'Peak rating 2623 in 2009'],
+  },
+  anderssen: {
+    name: 'Adolf Anderssen', from: 'Prussia, Germany · 1818–1879', title: 'Won London 1851, the first international tournament', group: 'romantic', elo: 2600,
+    more: ['Played the "Immortal Game" (1851) and the "Evergreen Game" (1852)', 'Rated 2600 in hindsight by Arpad Elo, who invented chess ratings', 'Known for brilliant sacrificial attacks'],
+  },
+  marshall: {
+    name: 'Frank Marshall', from: 'United States · 1877–1944', title: 'US Champion 1909–1936', group: 'romantic', elo: 2570,
+    more: ['The Marshall Attack, a famous gambit in the Ruy Lopez, is named after him', 'Played Lasker for the world title in 1907', 'Rated 2570 in hindsight by Arpad Elo, who invented chess ratings', 'Known for attacks and tricky escapes from lost positions, his "swindles"'],
+  },
+  dubov: {
+    name: 'Daniil Dubov', from: 'Russia · born 1996', title: 'World Rapid Champion 2018', group: 'maverick', elo: 2720,
+    more: ['Peak rating 2720 in 2021', 'Known for bold, unusual ideas and opening surprises'],
+  },
+  larsen: {
+    name: 'Bent Larsen', from: 'Denmark · 1935–2010', title: 'Candidate for the world title in 1965, 1968, 1971 and 1977', group: 'maverick', elo: 2660,
+    more: ['Played top board for the Rest of the World against the Soviet Union in 1970, ahead of Fischer', 'Peak rating 2660 in 1971, world number 4', 'Known for unusual openings and fighting, optimistic play'],
+  },
+  tarrasch: {
+    name: 'Siegbert Tarrasch', from: 'Germany · 1862–1934', title: 'Played Lasker for the world title in 1908', group: 'classicist', elo: 2610,
+    more: ['Nicknamed "the teacher of Germany" for his clear rules of good play', 'A doctor by profession', 'Rated 2610 in hindsight by Arpad Elo, who invented chess ratings'],
+  },
+  svidler: {
+    name: 'Peter Svidler', from: 'Russia · born 1976', title: 'Won the 2011 World Cup', group: 'classicist', elo: 2769,
+    more: ['Russian Champion eight times', 'Peak rating 2769 in 2013'],
+  },
+  kamsky: {
+    name: 'Gata Kamsky', from: 'Soviet Union, then United States · born 1974', title: 'Played Karpov for the FIDE world title in 1996', group: 'ambusher', elo: 2763,
+    more: ['Reached world number 4 in 1995, at 21', 'Left chess after 1996, then came back and played in the 2007 Candidates', 'Peak rating 2763 in 2013'],
+  },
+  radjabov: {
+    name: 'Teimour Radjabov', from: 'Azerbaijan · born 1987', title: 'Won the 2019 World Cup', group: 'ambusher', elo: 2793,
+    more: ['Beat Kasparov with the black pieces in 2003, at 15', 'Peak rating 2793 in 2012, world number 4', "Known for the King's Indian and other counterattacking defences"],
+  },
+  adams: {
+    name: 'Michael Adams', from: 'England · born 1971', title: 'Reached the final of the 2004 FIDE World Championship', group: 'technician', elo: 2761,
+    more: ['Peak rating 2761 in 2013, the highest ever for an English player', 'Known for smooth, patient positional play'],
+  },
+  harikrishna: {
+    name: 'Pentala Harikrishna', from: 'India · born 1986', title: 'Reached world number 10 in 2016', group: 'technician', elo: 2770,
+    more: ['Peak rating 2770 in 2016', 'Known for solid, technical play'],
+  },
+  nimzowitsch: {
+    name: 'Aron Nimzowitsch', from: 'Latvia, later Denmark · 1886–1935', title: 'Won Carlsbad 1929', group: 'constrictor', elo: 2615,
+    more: ['Wrote "My System", one of the most famous chess books', 'The Nimzo-Indian Defence is named after him', 'Rated 2615 in hindsight by Arpad Elo, who invented chess ratings', 'Known for prophylaxis, blockades and overprotection'],
+  },
+  gelfand: {
+    name: 'Boris Gelfand', from: 'Belarus, then Israel · born 1968', title: 'World Championship challenger in 2012', group: 'constrictor', elo: 2777,
+    more: ['Won the 2009 World Cup and the 2011 Candidates', 'Peak rating 2777 in 2013'],
+  },
+  leko: {
+    name: 'Peter Leko', from: 'Hungary · born 1979', title: 'Drew a world title match with Kramnik in 2004', group: 'stoic', elo: 2763,
+    more: ['Grandmaster at 14 in 1994, then the youngest ever', 'Peak rating 2763 in 2005', 'Known for very solid, careful play'],
+  },
+  schlechter: {
+    name: 'Carl Schlechter', from: 'Austria · 1874–1918', title: 'Drew a world title match with Lasker in 1910', group: 'stoic', elo: 2600,
+    more: ['Came within one game of the world title', 'Rated 2600 in hindsight by Arpad Elo, who invented chess ratings', 'Known for peaceful, rock-solid play and many draws'],
   },
 };

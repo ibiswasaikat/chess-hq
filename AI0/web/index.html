@@ -218,6 +218,13 @@ textarea{width:100%;font:15px/1.4 ui-monospace,Menlo,monospace;color:var(--ink);
 .stand th,.stand td{padding:6px 4px;text-align:right;font-weight:400}.stand th[scope=row],.stand thead th:nth-child(2){text-align:left}
 .stand thead th{font-size:12px;color:var(--soft);font-weight:600}.stand tbody tr{border-top:1px solid var(--line)}
 .stand td:first-child{color:var(--soft);width:28px}.stand small{color:var(--soft);font-size:12px}.stand tr.win{background:linear-gradient(90deg,#ffffff17,#ffffff05)}.stand tr.win th,.stand tr.win b{color:var(--a2);font-weight:700}
+.kb{max-height:520px;overflow-y:auto}.km{display:block;width:100%;margin:0 0 6px;padding:6px 8px;border:1px solid var(--line);border-radius:10px;background:#ffffff05;color:var(--ink);text-align:left;font:inherit}
+button.km:hover{border-color:#ffffff40}.kp{display:grid;grid-template-columns:20px auto minmax(0,1fr) auto;gap:6px;align-items:center;min-height:24px;font-size:14px}
+.kp small{color:var(--dark);font-size:11px;text-align:right;font-variant-numeric:tabular-nums}.kp b{font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.kp em{font-style:normal;font-variant-numeric:tabular-nums;color:var(--soft)}.kp.won b,.kp.won em{color:var(--ink);font-weight:700}.kp.out{opacity:.55}.kp.bye{display:block;color:var(--dark);font-size:13px;padding-left:26px}
+.kp sup{font-size:9px;margin-left:2px;color:var(--soft)}.ka{display:block;margin-top:2px;padding-left:26px;font-size:12px;color:var(--soft)}.kt{color:var(--soft);font-size:12px;font-style:normal;font-weight:400}
+.ktree{display:flex;gap:10px;overflow-x:auto;padding-bottom:6px}.kcol{flex:0 0 160px;display:flex;flex-direction:column}.kcol h5{margin:0 0 6px;font-size:11px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);font-weight:600}
+.kg{flex:1;display:grid;grid-template-rows:repeat(var(--rows),minmax(64px,auto))}.kcell{display:flex;align-items:center}.kcell .km{margin:3px 0}.km.champ{border-color:var(--a2);box-shadow:0 0 0 1px var(--a2)}
 .rounds{max-height:420px;overflow-y:auto}.rd h3{font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--soft);margin:12px 0 4px;font-weight:600}.rd:first-child h3{margin-top:0}
 .rg{display:flex;width:100%;gap:8px;align-items:center;min-height:30px;padding:5px 8px;border:0;border-radius:8px;background:none;color:var(--ink);text-align:left;font-size:14px}
 .rg:hover{background:var(--raise)}.rg.on{background:var(--raise);box-shadow:inset 0 0 0 1px var(--line2)}
@@ -292,6 +299,18 @@ fieldset{border:0;padding:0;margin:20px 0 0;min-width:0}legend{padding:0;font-we
 .z.on{color:var(--ink);border-color:var(--c);background:color-mix(in srgb,var(--c) 16%,var(--well))}.z.on .si{opacity:1}
 .map .av{width:22px;height:22px;border-radius:7px;font-size:9px}.z .av{margin-top:auto}.z.lo .av{order:-1;margin:0 0 auto}
 .map figcaption{margin-top:8px;font-size:13px;color:var(--soft)}.map figcaption b{color:var(--ink)}
+.fut{margin:14px 0 0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:12px;align-items:start}
+.fut .ovr{display:flex;flex-direction:column;align-items:center;justify-content:center;width:64px;height:76px;border-radius:14px;background:color-mix(in srgb,var(--c) 14%,var(--well));box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--c) 55%,transparent)}
+.fut .ovr b{font-size:30px;line-height:1;font-weight:800;font-variant-numeric:tabular-nums}.fut .ovr span{margin-top:4px;font-size:10px;font-weight:700;letter-spacing:.08em;color:var(--soft)}
+.fut dl{margin:0;display:grid;grid-template-rows:repeat(4,auto);grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:6px 14px}
+.fut dl div{display:grid;grid-template-columns:32px minmax(0,1fr) 22px;gap:6px;align-items:center}
+.fut dt{font-size:11px;font-weight:700;letter-spacing:.04em;color:var(--soft)}.fut dd{display:contents}
+.fut dd i{height:5px;border-radius:99px;background:#ffffff12;overflow:hidden}.fut dd i::before{content:'';display:block;height:100%;width:var(--v);border-radius:99px;background:var(--c);opacity:.5}
+.fut dd b{font-size:13px;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.fut .hi dt,.fut .hi dd b{color:var(--ink);font-weight:800}.fut .hi dd i::before{opacity:1}
+.fut details{grid-column:1/-1;font-size:13px;color:var(--soft)}.fut summary{cursor:pointer;width:max-content;max-width:100%}
+.fut details p{margin:6px 0 0}.fut details b{color:var(--ink)}
+@media(max-width:560px){.fut{grid-template-columns:minmax(0,1fr)}.fut .ovr{flex-direction:row;align-items:baseline;justify-content:flex-start;gap:8px;width:auto;height:auto;padding:8px 14px;justify-self:start}.fut .ovr span{margin:0}}
 .big{display:block;margin-top:6px;font-size:40px;line-height:1;font-weight:700;font-variant-numeric:tabular-nums}
 input[type=range]{width:100%;height:44px;accent-color:var(--a1);margin:0}
 .hint{font-size:13px;color:var(--soft);line-height:1.35}
@@ -436,15 +455,16 @@ input[type=range]{width:100%;height:44px;accent-color:var(--a1);margin:0}
    <div class="segs three" id="trKind" role="radiogroup" aria-label="Kind of event"></div>
    <div class="aopt"><span class="ol" id="trTimeL">Clock</span><div class="opts mini" id="trTime" role="radiogroup" aria-labelledby="trTimeL"></div></div>
    <div class="aopt"><span class="ol" id="trFormatL">Format</span><div class="opts mini" id="trFormat" role="radiogroup" aria-labelledby="trFormatL"></div></div>
+   <div class="aopt" id="trLegsF" hidden><span class="ol" id="trLegsL">Each match</span><div class="opts mini" id="trLegs" role="radiogroup" aria-labelledby="trLegsL"></div><span class="ol">then Armageddon if level</span></div>
    <div class="aopt"><span class="ol" id="trFidL">Style</span><div class="opts mini" id="trFid" role="radiogroup" aria-labelledby="trFidL"></div></div>
-   <div class="aopt"><span class="ol" id="trPlayersL">Players</span><span class="ol" id="trCount"></span><button type="button" class="b sm" id="trTop8">Top 8</button><button type="button" class="b sm" id="trRandom">Random 8</button><button type="button" class="b sm" id="trNone">Clear</button></div>
+   <div class="aopt"><span class="ol" id="trPlayersL">Players</span><span class="ol" id="trCount"></span><button type="button" class="b sm" id="trTop8">Top 8</button><button type="button" class="b sm" id="trRandom">Random 8</button><button type="button" class="b sm" id="trAll" hidden>All</button><button type="button" class="b sm" id="trNone">Clear</button></div>
    <div class="tpick" id="trPlayers" role="group" aria-labelledby="trPlayersL"></div>
   </fieldset>
   <div class="tprog" id="trProg" hidden><i><b id="trBar"></b></i></div>
   <p class="status tline" id="trStatus" aria-live="polite"></p>
-  <p class="note">Simulated: every game is played out move by move by the players' bots, as in Match, but as fast as they can choose. The clocks are simulated too, so a player can still run out of time. Fast simulation plays the same games with no live board, several at once, and shows the summary at the end.</p>
+  <p class="note">Simulated: every game is played out move by move by the players' bots, as in Match, but as fast as they can choose. The clocks are simulated too, so a player can still run out of time. Fast simulation plays the same games with no live board, several at once, and shows the summary at the end. A knockout seeds the players by rating; a level match goes to Armageddon.</p>
  </div>
- <div class="box"><h2>Standings</h2><div id="trTable"></div></div>
+ <div class="box"><h2 id="trTableH">Standings</h2><div id="trTable"></div></div>
  <div class="box"><h2>Rounds</h2><div class="rounds" id="trRounds"></div></div>
 </section>
 </main>
@@ -528,6 +548,8 @@ import { initAnalysis, showAnalysis, loadGame, studySummary } from './analysis.j
 import { initMatch, showMatch, matchSummary } from './match.js';
 import { initTournament, tournamentView, tournamentSummary } from './tournament.js';
 import { initTraining, showTraining } from './training.js';
+// Player cards (tools/styles/attributes.py): an overall rating and eight attributes for each famous player.
+const ATTR = await fetch('./attributes.json').then(r => r.json()).catch(() => null);
 const $ = id => document.getElementById(id), R = Math.random, clamp = (x, a, b) => Math.min(b, Math.max(a, x));
 const KEY = 'human-chess-1', other = c => c === 'w' ? 'b' : 'w'; // the app's old name, so saved games carry over
 
@@ -603,8 +625,31 @@ $('pers').addEventListener('change', () => setPers($('pers').value));
 // Who they are, then how their style shows up here.
 function card(id) {
   const li = t => `<li>${t}</li>`, x = ENGINES[id] || PLAYERS[id], s = !ENGINES[id] && STY[id];
-  return `<p class="pf">${x.from}</p><p class="pt">${x.title}</p><ul>${x.more.map(li).join('')}</ul>` + (s ? map(id) : '')
+  return `<p class="pf">${x.from}</p><p class="pt">${x.title}</p><ul>${x.more.map(li).join('')}</ul>` + (s ? stats(id) + map(id) : '')
     + (s ? `<p class="pl">Their style here, learned from ${s.games.toLocaleString('en')} of their games${s.era ? `, mostly from their best years, ${s.era[0]}–${s.era[1]}` : ''}${s.net && STY._?.net ? ', on a network trained on the famous players\' games with their own code' : ''}</p><ul>${s.facts.map(li).join('')}</ul>` + meter(id) : '');
+}
+// Their card: overall rating and eight attributes, like a football game's player cards. Two columns: the dynamic side
+// (attack, vision, intuition, fight), then the solid side; their two best attributes stand out.
+const ABOUT = {
+  ATT: 'how often they go for the king: pressure around it, pawn storms, checks and offered material.',
+  DEF: 'how well they score from worse positions, beyond how they score overall, and how long they fight on before resigning.',
+  VIS: 'how often they make threats, offer pieces and give up the exchange: ideas others don\'t see.',
+  INT: 'how often they play the move a strong player\'s instinct picks first, and how much better they do in fast chess.',
+  STR: 'quiet, positional moves and knights on strong squares.',
+  END: 'how they score once the game reaches an endgame, and from better positions, beyond how they score overall.',
+  OPN: 'how good their position is when the opening is over.',
+  FGT: 'how rarely they draw, and above all how rarely they agree a short draw.',
+};
+const SHOW = ['ATT', 'VIS', 'INT', 'FGT', 'DEF', 'STR', 'END', 'OPN'];
+function stats(id) {
+  const c = ATTR?.players[id]; if (!c) return '';
+  const val = Object.fromEntries(ATTR.names.map((n, i) => [n, c.a[i]])), word = Object.fromEntries(ATTR.names.map((n, i) => [n, ATTR.long[i]]));
+  const best = [...ATTR.names].sort((a, b) => val[b] - val[a]).slice(0, 2), who = PLAYERS[id].name.split(' ').at(-1);
+  return `<figure class="fut g-${PLAYERS[id].group}" aria-label="${who}'s card: overall ${c.ovr}; ${SHOW.map(n => `${word[n]} ${val[n]}`).join(', ')}">`
+    + `<div class="ovr" title="Overall: their peak rating on a 99 scale"><b>${c.ovr}</b><span>OVR</span></div><dl aria-hidden="true">`
+    + SHOW.map(n => `<div${best.includes(n) ? ' class="hi"' : ''} title="${word[n]}: ${ABOUT[n]}"><dt>${n}</dt><dd><i style="--v:${val[n]}%"></i><b>${val[n]}</b></dd></div>`).join('')
+    + `</dl><details><summary>What these mean</summary><p>Measured from their games, against what was usual in their time, and blended with what they are famous for. <b>OVR</b> is their peak rating on a 99 scale, older ratings adjusted for rating inflation.</p>`
+    + SHOW.map(n => `<p><b>${word[n]}</b> (${n}): ${ABOUT[n]}</p>`).join('') + `</details></figure>`;
 }
 // Their playing style on the map of the eight: attacking or patient (rows), simplifying or complicating (columns). The
 // middle square stays empty: every player leans some way.

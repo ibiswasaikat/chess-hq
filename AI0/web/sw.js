@@ -1,6 +1,6 @@
 // Keeps the whole game on the device after the first visit, so it opens with no connection.
 // Change VERSION whenever any file changes, or people keep the old one.
-const VERSION = 'chess-ai0-14';
+const VERSION = 'chess-ai0-16';
 const FILES = [
   "./",
   "analysis.js",
@@ -67,7 +67,8 @@ const FILES = [
   "style.js",
   "tournament.js",
   "training.js",
-  "styles.json"
+  "styles.json",
+  "attributes.json"
 ];
 
 self.addEventListener('install', e => e.waitUntil(caches.open(VERSION).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));

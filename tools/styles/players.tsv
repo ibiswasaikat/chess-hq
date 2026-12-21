@@ -49,3 +49,17 @@ rubinstein	Rubinstein.pgn	^Rubinstein,?\s*A	Rubinstein
 duda	Duda.pgn	^Duda\b	Duda
 rapport	Rapport.pgn	^Rapport\b	Rapport
 humpy	Koneru.pgn	^Koneru,?\s*H	Humpy
+anderssen	Anderssen.pgn	^Anderssen\b	Anderssen
+marshall	Marshall.pgn	^Marshall,?\s*F	Marshall
+dubov	Dubov.pgn	^Dubov,?\s*D	Dubov
+larsen	Larsen.pgn	^Larsen,?\s*B	Larsen
+tarrasch	Tarrasch.pgn	^Tarrasch\b	Tarrasch
+svidler	Svidler.pgn	^Svidler\b	Svidler
+kamsky	Kamsky.pgn	^Kamsky\b	Kamsky
+radjabov	Radjabov.pgn	^Radjabov\b	Radjabov
+adams	Adams.pgn	^Adams,?\s*M	Adams
+harikrishna	Harikrishna.pgn	^(Harikrishna|Pentala,?\s*H)	Harikrishna
+nimzowitsch	Nimzowitsch.pgn	^Nimzo(witsch|vich|witch|wich|witsh)\b	Nimzowitsch
+gelfand	Gelfand.pgn	^Gelfand\b	Gelfand
+leko	Leko.pgn	^Lek[oó]\b	Leko
+schlechter	Schlechter.pgn	^Schlechter\b	Schlechter
