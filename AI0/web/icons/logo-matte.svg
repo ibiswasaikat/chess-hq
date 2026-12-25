@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="Chess AI0">
+  <rect x="28" y="28" width="456" height="456" rx="116" fill="#141518"/>
+  <rect x="28" y="28" width="456" height="456" rx="116" fill="none" stroke="#303238" stroke-width="4"/>
+  <g fill="#b8bdc4">
+    <rect x="238" y="112" width="36" height="104" rx="12"/>
+    <rect x="204" y="146" width="104" height="36" rx="12"/>
+    <ellipse cx="256" cy="240" rx="42" ry="18"/>
+    <path d="M166 274c0-11 9-18 20-21 46-13 94-13 140 0 11 3 20 10 20 21l-28 88H194z"/>
+    <rect x="184" y="374" width="144" height="24" rx="12"/>
+    <path d="M202 320h108c0 41 13 72 39 96H163c26-24 39-55 39-96z"/>
+    <rect x="144" y="426" width="224" height="24" rx="12"/>
+  </g>
+</svg>

@@ -1,6 +1,6 @@
 // Keeps the whole game on the device after the first visit, so it opens with no connection.
 // Change VERSION whenever any file changes, or people keep the old one.
-const VERSION = 'chess-ai0-16';
+const VERSION = 'chess-ai0-18';
 const FILES = [
   "./",
   "analysis.js",
@@ -42,6 +42,7 @@ const FILES = [
   "icons/apple-touch-icon.png",
   "icons/icon-192.png",
   "icons/icon-512.png",
+  "icons/logo-matte.svg",
   "index.html",
   "match.js",
   "openings.js",

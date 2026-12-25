@@ -13,7 +13,7 @@ final class Game: NSObject, WKURLSchemeHandler, WKNavigationDelegate {
     private let home = URL(string: "chess://app/index.html")!
     private let folder = Bundle.main.resourceURL!.appendingPathComponent("web").standardizedFileURL
     private let types = [
-        "html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8",
+        "html": "text/html; charset=utf-8", "css": "text/css; charset=utf-8", "js": "text/javascript; charset=utf-8", "svg": "image/svg+xml",
         "json": "application/json", "webmanifest": "application/manifest+json", "wasm": "application/wasm",
         "png": "image/png", "woff2": "font/woff2",
     ]
